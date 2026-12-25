@@ -111,6 +111,7 @@ edit:
 
 list:
   title: '§6Placements §7(${0})'
+  owned: '§a${0} §7${1} §b${2} §7· managed by ${3}, set it up there'
   row: '§a${0} §7${1} §b${2} §7· ${3}'
   empty: '§7Nothing placed yet. Use /npc place <pack>'
 

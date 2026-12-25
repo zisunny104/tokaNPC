@@ -1,12 +1,14 @@
 package dev.toka.npc;
 
 import cn.nukkit.Player;
+import cn.nukkit.entity.Entity;
 import cn.nukkit.event.EventHandler;
 import cn.nukkit.event.Listener;
 import cn.nukkit.event.level.LevelLoadEvent;
 import cn.nukkit.event.level.LevelUnloadEvent;
 import cn.nukkit.event.plugin.PluginDisableEvent;
 import cn.nukkit.item.Item;
+import cn.nukkit.level.Location;
 import cn.nukkit.plugin.Plugin;
 import cn.nukkit.plugin.PluginBase;
 import dev.toka.i18n.Messages;
@@ -16,9 +18,11 @@ import dev.toka.npc.entity.NpcEntity;
 import dev.toka.npc.menu.ActionRunner;
 import dev.toka.npc.menu.ClickListener;
 import dev.toka.npc.menu.MenuController;
+import dev.toka.npc.pack.NpcPack;
 import dev.toka.npc.pack.PackInstaller;
 import dev.toka.npc.pack.PackRegistry;
 import dev.toka.npc.place.Gaze;
+import dev.toka.npc.place.Owned;
 import dev.toka.npc.place.PlacementStore;
 import dev.toka.npc.place.Reactor;
 import dev.toka.npc.place.Spawner;
@@ -50,6 +54,7 @@ public final class Main extends PluginBase implements Listener {
     private PackRegistry packs;
     private PlacementStore placements;
     private Spawner spawner;
+    private Owned owned;
     private MenuController menus;
     private NpcCommand command;
     private Reactor reactor;
@@ -62,7 +67,8 @@ public final class Main extends PluginBase implements Listener {
         registry = new ActionRegistry(this::warn, this::onServerThread);
         packs = new PackRegistry(folder.resolve("npcs"), Main::item);
         placements = new PlacementStore(folder.resolve("npcs.yml"));
-        spawner = new Spawner(this, packs, placements, texts, this::warn, this::nameStyle);
+        owned = new Owned(packs, () -> settings.zone());
+        spawner = new Spawner(this, packs, placements, texts, this::warn, this::nameStyle, owned);
         reactor = new Reactor(spawner, registry, () -> settings, texts, Clock.systemUTC());
         var runner = new ActionRunner(registry, () -> settings, texts, Clock.systemUTC(), reactor::react);
         menus = new MenuController(registry, runner, spawner, () -> settings, texts);
@@ -71,7 +77,7 @@ public final class Main extends PluginBase implements Listener {
         readPlacements();
         var plugins = getServer().getPluginManager();
         for (Listener listener : List.of(this, spawner, reactor, new ClickListener(menus, this::announce))) plugins.registerEvents(listener, this);
-        command = new NpcCommand(getServer(), texts, () -> settings, packs, placements, spawner, registry, new NpcCommand.Reloader() {
+        command = new NpcCommand(getServer(), texts, () -> settings, packs, placements, spawner, registry, owned, new NpcCommand.Reloader() {
             @Override public void packs() { readPacks(); }
 
             @Override public boolean all() { return reloadAll(); }
@@ -87,7 +93,7 @@ public final class Main extends PluginBase implements Listener {
             spawner.check();
             menus.purge();
         }, 100, 100);
-        scheduler.scheduleDelayedRepeatingTask(this, new Gaze(spawner, placements, () -> settings, reactor::busy)::turn, 5, 5);
+        scheduler.scheduleDelayedRepeatingTask(this, new Gaze(spawner, () -> settings, reactor::busy)::turn, 5, 5);
         scheduler.scheduleDelayedRepeatingTask(this, reactor::step, 10, 1);
         scheduler.scheduleDelayedRepeatingTask(this, reactor::look, 10, 5);
     }
@@ -171,7 +177,7 @@ public final class Main extends PluginBase implements Listener {
 
     private boolean announce(Player player, NpcEntity npc) {
         // A sneaking administrator edits the role instead of talking to it.
-        if (player.isSneaking() && player.hasPermission(Permissions.ADMIN)) {
+        if (player.isSneaking() && player.hasPermission(Permissions.ADMIN) && owned.get(npc.role().id()) == null) {
             command.editor().edit(player, npc.role().id());
             return false;
         }
@@ -182,7 +188,10 @@ public final class Main extends PluginBase implements Listener {
         return true;
     }
 
-    @EventHandler public void onPluginDisable(PluginDisableEvent event) { registry.drop(event.getPlugin()); }
+    @EventHandler public void onPluginDisable(PluginDisableEvent event) {
+        registry.drop(event.getPlugin());
+        owned.drop(event.getPlugin()).forEach(spawner::refresh);
+    }
 
     @EventHandler public void onLevelLoad(LevelLoadEvent event) { refreshLater(); }
 
@@ -237,6 +246,82 @@ public final class Main extends PluginBase implements Listener {
 
     /** The IDs of the registered actions. */
     public static List<String> actions() { return service().actions().stream().map(ActionRegistry.Action::id).toList(); }
+
+    // Roles of other plugins: the owner keeps the settings, tokaNPC shows the role and handles the clicks.
+
+    private static Main running() {
+        service();
+        return instance;
+    }
+
+    /**
+     * Shows a role of the caller's plugin, or replaces the one it has under this key. Nothing is saved: call it again after a
+     * restart. The role goes when the plugin is disabled.
+     *
+     * @param key       the caller's own name for it: [a-z0-9][a-z0-9-]{0,39}
+     * @param pack      the ID of an installed role pack, which gives the appearance and whatever is not overridden
+     * @param at        world, position and facing
+     * @param overrides fields of npc.yml to use instead of the pack's: title, name, name-visible, look-at-player, greeting,
+     *                  use-text, click, buttons, reactions; may be null
+     * @return the npc.id that callbacks and events will carry
+     * @throws IllegalArgumentException for an unknown pack, or a field that cannot be used
+     */
+    public static String placeRole(Plugin owner, String key, String pack, Location at, Map<String, Object> overrides) {
+        Main main = running();
+        String id = main.owned.put(owner, key, pack, at, overrides);
+        main.spawner.refresh(id);
+        return id;
+    }
+
+    /** Moves a role at once, keeping the rest; false when there is none under this key. */
+    public static boolean moveRole(Plugin owner, String key, Location to) {
+        Main main = running();
+        String id = Owned.id(owner, key);
+        if (!main.owned.move(id, to)) return false;
+        NpcEntity npc = main.spawner.live(id);
+        if (npc != null && npc.entity().getLevel() == to.getLevel()) {
+            npc.entity().setPositionAndRotation(to, to.yaw, 0);
+            npc.entity().updateMovement();
+        } else main.spawner.refresh(id);
+        return true;
+    }
+
+    public static boolean removeRole(Plugin owner, String key) {
+        Main main = running();
+        String id = Owned.id(owner, key);
+        if (!main.owned.remove(id)) return false;
+        main.spawner.refresh(id);
+        return true;
+    }
+
+    /** The entity of a role of the caller, to seat it for example; null while its chunk is not loaded. */
+    public static Entity roleEntity(Plugin owner, String key) {
+        NpcEntity npc = running().spawner.live(Owned.id(owner, key));
+        return npc == null ? null : npc.entity();
+    }
+
+    /** Lets any role that is there say a line to one player, under its name. */
+    public static boolean say(String npcId, Player player, String line) {
+        Main main = running();
+        NpcEntity npc = main.spawner.live(npcId);
+        if (npc == null) return false;
+        player.sendMessage(main.texts.text("menu.say", npc.role().name(), line));
+        return true;
+    }
+
+    /**
+     * Tells a role that something happened, so that its reactions to that event run for this player.
+     *
+     * @param event "plugin.thing", such as train.arrive
+     */
+    public static boolean react(String npcId, Player player, String event) {
+        if (event == null || !event.matches(NpcPack.EVENT)) throw new IllegalArgumentException("Invalid event: " + event);
+        Main main = running();
+        NpcEntity npc = main.spawner.live(npcId);
+        if (npc == null) return false;
+        main.reactor.react(player, npc, event);
+        return true;
+    }
 
     private static List<String> words(String[] names) { return names == null ? List.of() : List.of(names); }
 }

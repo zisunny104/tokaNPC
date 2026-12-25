@@ -36,7 +36,7 @@ public class SpawnerTest {
         var placement = PlacementStoreTest.one("demo-1").packed(pack);
         var packs = mock(PackRegistry.class);
         // Without a skin the entity cannot be constructed.
-        when(packs.get("demo")).thenReturn(new PackRegistry.Loaded(pack, new Look(null, null, null, Map.of(), false, 0, 0, false, 1), List.of()));
+        when(packs.get("demo")).thenReturn(new PackRegistry.Loaded(pack, new Look(null, null, null, Map.of(), false, 0, 0, false, 1), List.of(), Map.of()));
         var placements = mock(PlacementStore.class);
         when(placements.all()).thenReturn(List.of(placement));
         when(placements.get("demo-1")).thenReturn(placement);
@@ -55,7 +55,7 @@ public class SpawnerTest {
         when(plugin.getServer()).thenReturn(server);
 
         var warnings = new ArrayList<String>();
-        var spawner = new Spawner(plugin, packs, placements, texts, note -> warnings.add(note.key()), () -> dev.toka.npc.util.NameStyle.DEFAULT);
+        var spawner = new Spawner(plugin, packs, placements, texts, note -> warnings.add(note.key()), () -> dev.toka.npc.util.NameStyle.DEFAULT, new Owned(packs, () -> java.time.ZoneOffset.UTC));
         spawner.check();
         spawner.check();
         verify(half, atLeastOnce()).close();

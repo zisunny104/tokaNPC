@@ -11,13 +11,11 @@ import java.util.function.Supplier;
 /** Turns the roles that somebody can see: to the nearest player close by, else back to where they were placed. */
 public final class Gaze {
     private final Spawner spawner;
-    private final PlacementStore placements;
     private final Supplier<Settings> settings;
     private final Predicate<NpcEntity> busy;
 
-    public Gaze(Spawner spawner, PlacementStore placements, Supplier<Settings> settings, Predicate<NpcEntity> busy) {
+    public Gaze(Spawner spawner, Supplier<Settings> settings, Predicate<NpcEntity> busy) {
         this.spawner = spawner;
-        this.placements = placements;
         this.settings = settings;
         this.busy = busy;
     }
@@ -26,10 +24,9 @@ public final class Gaze {
         double radius = settings.get().lookRadius();
         for (var npc : spawner.present()) {
             Entity entity = npc.entity();
-            Placement placement = placements.get(npc.role().id());
-            if (placement == null || entity.getViewers().isEmpty() || !npc.role().pack().looksAtPlayer() || busy.test(npc)) continue;
+            if (entity.getViewers().isEmpty() || !npc.role().pack().looksAtPlayer() || busy.test(npc)) continue;
             Player nearest = nearest(entity, radius);
-            double yaw = placement.yaw(), pitch = 0;
+            double yaw = spawner.homeYaw(npc.role().id()), pitch = 0;
             if (nearest != null) {
                 double height = nearest.y + nearest.getEyeHeight() - entity.y - entity.getEyeHeight() * entity.getScale();
                 double[] turn = facing(nearest.x - entity.x, height, nearest.z - entity.z);

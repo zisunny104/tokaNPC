@@ -155,6 +155,8 @@ when:
 
 [docs/TUTORIAL.md](docs/TUTORIAL.md)：第一個角色、各項功能、進階條件與組合範例（每日麵包師傅、節慶角色、服務台、輪班）。
 
+[docs/API.md](docs/API.md)：其他插件串接，包含由插件設定與管理的角色。
+
 ## 給其他插件
 
 公開靜態方法在 `dev.toka.npc.Main`，只用 JDK 與 Nukkit 型別，可用反射呼叫。需在主執行緒、tokaNPC 啟用後呼叫。

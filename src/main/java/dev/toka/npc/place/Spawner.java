@@ -35,16 +35,18 @@ public final class Spawner implements Listener {
     private final Consumer<Note> warn;
     private final Supplier<NameStyle> style;
     private final Map<String, NpcEntity> live = new HashMap<>();
+    private final Owned owned;
     private final WarnOnce warned = new WarnOnce();
     private boolean queued;
 
-    public Spawner(Plugin plugin, PackRegistry packs, PlacementStore placements, Texts texts, Consumer<Note> warn, Supplier<NameStyle> style) {
+    public Spawner(Plugin plugin, PackRegistry packs, PlacementStore placements, Texts texts, Consumer<Note> warn, Supplier<NameStyle> style, Owned owned) {
         this.plugin = plugin;
         this.packs = packs;
         this.placements = placements;
         this.texts = texts;
         this.warn = warn;
         this.style = style;
+        this.owned = owned;
     }
 
     /**
@@ -72,41 +74,59 @@ public final class Spawner implements Listener {
         return false;
     }
 
-    private FullChunk chunk(Placement placement) {
-        Level level = plugin.getServer().getLevelByName(placement.world());
-        FullChunk chunk = level == null ? null : level.getChunkIfLoaded(placement.chunkX(), placement.chunkZ());
+    private FullChunk chunk(String world, int x, int z) {
+        Level level = plugin.getServer().getLevelByName(world);
+        FullChunk chunk = level == null ? null : level.getChunkIfLoaded(x, z);
         return chunk == null || chunk.getProvider() == null ? null : chunk;
     }
 
     /** Closes what should not be there and spawns what is missing. */
     public void check() {
-        var wanted = wanted(placements.all(), this::ready, one -> chunk(one) != null, Instant.now());
+        var wanted = wanted(placements.all(), this::ready, one -> chunk(one.world(), one.chunkX(), one.chunkZ()) != null, Instant.now());
+        for (var role : owned.all())
+            if (chunk(role.world(), role.chunkX(), role.chunkZ()) != null) wanted.add(role.id());
         for (String id : List.copyOf(live.keySet())) {
             if (!wanted.contains(id)) close(id);
             else if (live.get(id).entity().closed) live.remove(id);
         }
-        for (String id : wanted) if (!live.containsKey(id)) spawn(placements.get(id));
+        for (String id : wanted) if (!live.containsKey(id)) spawn(id);
     }
 
-    private void spawn(Placement placement) {
-        FullChunk chunk = chunk(placement);
-        PackRegistry.Loaded loaded = pack(placement);
-        if (chunk == null || loaded == null) return;
-        String name = loaded.pack().display(placement.name(), style.get());
+    private void spawn(String id) {
+        Owned.Role role = owned.get(id);
+        if (role != null) {
+            try {
+                PackRegistry.Loaded loaded = owned.resolve(role);
+                if (loaded != null) spawn(id, chunk(role.world(), role.chunkX(), role.chunkZ()), loaded, new Vector3(role.x(), role.y(), role.z()), role.yaw(), "");
+            } catch (IllegalArgumentException unusable) {
+                // The pack changed under the owner's fields.
+                if (warned.first("owned:" + id + unusable)) warn.accept(new Note("log.spawnFailed", id, unusable));
+            }
+            return;
+        }
+        Placement placement = placements.get(id);
+        PackRegistry.Loaded loaded = placement == null ? null : pack(placement);
+        if (loaded != null) spawn(id, chunk(placement.world(), placement.chunkX(), placement.chunkZ()), loaded,
+                new Vector3(placement.x(), placement.y(), placement.z()), placement.yaw(), placement.name());
+    }
+
+    private void spawn(String id, FullChunk chunk, PackRegistry.Loaded loaded, Vector3 at, float yaw, String renamed) {
+        if (chunk == null) return;
+        String name = loaded.pack().display(renamed, style.get());
         String use = loaded.pack().useText().isEmpty() ? texts.text("menu.use") : loaded.pack().useText();
-        var role = new NpcEntity.Role(placement.id(), loaded.pack(), loaded.look(), name, use);
+        var role = new NpcEntity.Role(id, loaded.pack(), loaded.look(), name, use);
         try {
-            NpcEntity npc = NpcEntity.create(chunk, new Vector3(placement.x(), placement.y(), placement.z()), placement.yaw(), role);
+            NpcEntity npc = NpcEntity.create(chunk, at, yaw, role);
             if (npc.entity().closed) return;
-            live.put(placement.id(), npc);
+            live.put(id, npc);
             npc.entity().spawnToAll();
         } catch (RuntimeException | LinkageError failure) {
-            NpcEntity npc = live.remove(placement.id());
+            NpcEntity npc = live.remove(id);
             if (npc != null) npc.entity().close();
             // A half constructed entity is already in the chunk; its role is not set yet, or this one.
             for (Entity entity : List.copyOf(chunk.getEntities().values()))
                 if (entity instanceof NpcEntity stray && (stray.role() == null || stray.role() == role)) entity.close();
-            if (warned.first("spawn:" + placement.id() + failure)) warn.accept(new Note("log.spawnFailed", placement.id(), failure));
+            if (warned.first("spawn:" + id + failure)) warn.accept(new Note("log.spawnFailed", id, failure));
         }
     }
 
@@ -130,7 +150,15 @@ public final class Spawner implements Listener {
 
     public void closeAll() { List.copyOf(live.keySet()).forEach(this::close); }
 
-    /** The entity of a placement, or null while it is not there. */
+    /** The direction a role was placed to face. */
+    public double homeYaw(String id) {
+        Owned.Role role = owned.get(id);
+        if (role != null) return role.yaw();
+        Placement placement = placements.get(id);
+        return placement == null ? 0 : placement.yaw();
+    }
+
+    /** The entity of a role, or null while it is not there. */
     public NpcEntity live(String id) {
         NpcEntity npc = live.get(id);
         return npc == null || npc.entity().closed ? null : npc;
@@ -144,7 +172,8 @@ public final class Spawner implements Listener {
         if (queued) return;
         String world = event.getLevel().getFolderName();
         int x = event.getChunk().getX(), z = event.getChunk().getZ();
-        if (placements.all().stream().noneMatch(one -> one.chunkX() == x && one.chunkZ() == z && one.world().equalsIgnoreCase(world))) return;
+        if (placements.all().stream().noneMatch(one -> one.chunkX() == x && one.chunkZ() == z && one.world().equalsIgnoreCase(world))
+                && owned.all().stream().noneMatch(one -> one.chunkX() == x && one.chunkZ() == z && one.world().equalsIgnoreCase(world))) return;
         queued = true;
         plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
             queued = false;

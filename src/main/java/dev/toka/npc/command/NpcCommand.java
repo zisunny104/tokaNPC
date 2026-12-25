@@ -12,6 +12,7 @@ import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.pack.NpcPack;
 import dev.toka.npc.pack.PackRegistry;
 import dev.toka.npc.place.Placement;
+import dev.toka.npc.place.Owned;
 import dev.toka.npc.place.PlacementStore;
 import dev.toka.npc.place.Spawner;
 import dev.toka.npc.util.Note;
@@ -39,6 +40,7 @@ public final class NpcCommand extends Command {
     private final PackRegistry packs;
     private final PlacementStore placements;
     private final Spawner spawner;
+    private final Owned owned;
     private final ActionRegistry actions;
     private final Reloader reloader;
     private final Editor editor;
@@ -57,7 +59,7 @@ public final class NpcCommand extends Command {
     }
 
     public NpcCommand(Server server, Texts texts, Supplier<Settings> settings, PackRegistry packs, PlacementStore placements,
-                      Spawner spawner, ActionRegistry actions, Reloader reloader) {
+                      Spawner spawner, ActionRegistry actions, Owned owned, Reloader reloader) {
         super("npc", texts.text("cmd.description"), "/npc help");
         this.server = server;
         this.texts = texts;
@@ -66,6 +68,7 @@ public final class NpcCommand extends Command {
         this.placements = placements;
         this.spawner = spawner;
         this.actions = actions;
+        this.owned = owned;
         this.reloader = reloader;
         this.editor = new Editor(this, texts, packs, placements);
         setPermission(Permissions.USE + ";" + Permissions.ADMIN);
@@ -320,7 +323,9 @@ public final class NpcCommand extends Command {
     }
 
     private void list(CommandSender sender, String[] args) {
-        var lines = placements.all().stream().map(one -> texts.text("list.row", one.id(), one.pack(), where(one), state(one))).toList();
+        var lines = new ArrayList<>(placements.all().stream().map(one -> texts.text("list.row", one.id(), one.pack(), where(one), state(one))).toList());
+        for (var role : owned.all())
+            lines.add(texts.text("list.owned", role.id(), role.pack(), role.world() + " " + (int) Math.floor(role.x()) + " " + (int) Math.floor(role.y()) + " " + (int) Math.floor(role.z()), role.owner()));
         page(sender, texts.text("list.title", lines.size()), lines.isEmpty() ? List.of(texts.text("list.empty")) : lines, args, "list");
     }
 

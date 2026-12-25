@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -20,8 +21,11 @@ import java.util.function.Function;
 
 /** The role packs in npcs/. A pack that turns unreadable keeps its last good version until the server stops. */
 public final class PackRegistry {
-    /** @param notes what was ignored or replaced while reading */
-    public record Loaded(NpcPack pack, Look look, List<Note> notes) {}
+    /**
+     * @param notes  what was ignored or replaced while reading
+     * @param source npc.yml as read, so that a copy with other fields can be made
+     */
+    public record Loaded(NpcPack pack, Look look, List<Note> notes, Map<?, ?> source) {}
 
     private final Path folder;
     private final Function<String, Item> items;
@@ -44,11 +48,12 @@ public final class PackRegistry {
             String id = path.getFileName().toString();
             Loaded found;
             try {
-                NpcPack pack = NpcPack.parse(YamlCodec.read(Files.readString(path.resolve(NpcPack.FILE))), id, zone);
+                Map<?, ?> source = YamlCodec.read(Files.readString(path.resolve(NpcPack.FILE)));
+                NpcPack pack = NpcPack.parse(source, id, zone);
                 var notes = new ArrayList<>(pack.notes());
                 Look look = LookResolver.resolve(pack.appearance(), path, items, notes::add);
                 notes.forEach(note -> warn.accept(id, note));
-                found = new Loaded(pack, look, List.copyOf(notes));
+                found = new Loaded(pack, look, List.copyOf(notes), source);
             } catch (IOException | RuntimeException broken) {
                 warn.accept(id, Note.of(broken));
                 found = loaded.get(id);
@@ -62,6 +67,24 @@ public final class PackRegistry {
         }
         loaded.clear();
         loaded.putAll(next);
+    }
+
+    /**
+     * A pack with some fields of its npc.yml replaced, or null when there is no such pack. What a click does, click or
+     * buttons, is replaced as a whole.
+     *
+     * @throws IllegalArgumentException when the result is not a valid pack
+     */
+    public Loaded variant(String id, Map<String, ?> fields, ZoneId zone) {
+        Loaded base = get(id);
+        if (base == null || fields.isEmpty()) return base;
+        var data = new LinkedHashMap<Object, Object>(base.source());
+        if (fields.containsKey("click") || fields.containsKey("buttons")) {
+            data.remove("click");
+            data.remove("buttons");
+        }
+        data.putAll(fields);
+        return new Loaded(NpcPack.parse(data, id, zone), base.look(), base.notes(), base.source());
     }
 
     public Loaded get(String id) { return id == null ? null : loaded.get(id); }

@@ -59,7 +59,8 @@ public final class ClickListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onRide(EntityVehicleEnterEvent event) {
-        if (event.getEntity() instanceof NpcEntity) event.setCancelled();
+        // A role of another plugin may be seated by it, such as a driver.
+        if (event.getEntity() instanceof NpcEntity npc && !npc.role().id().contains(":")) event.setCancelled();
     }
 
     @EventHandler public void onForm(PlayerFormRespondedEvent event) { menus.handle(event); }
