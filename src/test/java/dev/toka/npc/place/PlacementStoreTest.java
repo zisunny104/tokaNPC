@@ -68,13 +68,27 @@ public class PlacementStoreTest {
             assertThrows(broken, Note.Refused.class, () -> placements.load(ZoneOffset.UTC, (id, note) -> { }));
             assertEquals(List.of("baker-1"), placements.ids());
             var refused = assertThrows(Note.Refused.class, () -> placements.put(one("baker-2")));
-            assertEquals("err.file.changed", refused.note().key());
+            assertEquals("err.file.broken", refused.note().key());
+            assertNotNull(placements.broken());
             assertEquals(List.of("baker-1"), placements.ids());
             assertEquals(broken, Files.readString(file));
         }
         try (var files = Files.list(file.getParent())) {
             assertEquals(1, files.count());
         }
+    }
+
+    @Test public void aFileBrokenFromTheStartSaysWhere() throws IOException {
+        Files.writeString(file, "format: 1\nnpcs:\n  a: [\n");
+        var placements = new PlacementStore(file);
+        assertThrows(Note.Refused.class, () -> placements.load(ZoneOffset.UTC, (id, note) -> { }));
+        assertEquals("err.yamlAt", placements.broken().key());
+        assertEquals("err.file.broken", assertThrows(Note.Refused.class, () -> placements.put(one("baker-1"))).note().key());
+        Files.writeString(file, "format: 1\n");
+        assertEquals("err.file.changed", assertThrows(Note.Refused.class, () -> placements.put(one("baker-1"))).note().key());
+        placements.load(ZoneOffset.UTC, (id, note) -> fail());
+        assertNull(placements.broken());
+        placements.put(one("baker-1"));
     }
 
     @Test public void aFileChangedByHandIsNotOverwritten() throws IOException {

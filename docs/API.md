@@ -21,7 +21,9 @@
 | `roleEntity(plugin, key)` | 目前的實體，例如讓它坐上座位；不在時為 `null` |
 | `watchRoles(plugin, watcher)` | 角色出現或消失時通知，見下 |
 
-`pack` 決定外型，以及沒有覆蓋的欄位。`overrides` 可用 `npc.yml` 的 `title`、`name`、`name-visible`、`look-at-player`、`greeting`、`use-text`、`click`、`buttons`、`reactions`；給了 `click` 或 `buttons` 時，角色包的兩者都不使用。欄位寫錯時丟出 `IllegalArgumentException`。
+`pack` 決定外型，以及沒有覆蓋的欄位。`overrides` 可用 `npc.yml` 的 `title`、`name`、`name-visible`、`look-at-player`、`greeting`、`use-text`、`click`、`buttons`、`reactions`；給了 `click` 或 `buttons` 時，角色包的兩者都不使用。欄位名稱、內容或其中任何一項寫錯（例如看不懂的按鈕欄位、這個外型做不到的反應）時丟出 `IllegalArgumentException`，不會默默略過。
+
+管理員用 `/npc list`、`info`、`tp` 可以查看這些角色，也會在缺少角色包時看到原因；其他指令與潛行點擊只回答由哪個插件管理。
 
 ### 出現與消失
 

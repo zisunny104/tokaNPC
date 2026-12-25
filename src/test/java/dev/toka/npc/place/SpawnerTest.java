@@ -45,12 +45,15 @@ public class SpawnerTest {
         when(plugin.getName()).thenReturn("tokaTrain");
         var packs = mock(PackRegistry.class);
         NpcPack pack = NpcPackTest.parse(NpcPackTest.HEAD);
-        when(packs.variant(any(), any(), any())).thenReturn(new PackRegistry.Loaded(pack, null, List.of(), Map.of()));
+        var loaded = new PackRegistry.Loaded(pack, null, List.of(), Map.of());
+        when(packs.variant(any(), any(), any())).thenReturn(loaded);
+        when(packs.get("demo")).thenReturn(loaded);
         var owned = new Owned(packs, () -> java.time.ZoneOffset.UTC);
         var told = new ArrayList<String>();
+        var warnings = new ArrayList<String>();
         owned.watch(plugin, (key, entity) -> told.add(key + " " + entity));
         String id = owned.put(plugin, "driver", "demo", new cn.nukkit.level.Location(0, 64, 0, 0, 0, level), null);
-        var spawner = new Spawner(plugin, packs, mock(PlacementStore.class), mock(Texts.class), note -> fail(note.toString()), () -> dev.toka.npc.util.NameStyle.DEFAULT, owned);
+        var spawner = new Spawner(plugin, packs, mock(PlacementStore.class), mock(Texts.class), note -> warnings.add(note.key()), () -> dev.toka.npc.util.NameStyle.DEFAULT, owned);
 
         Entity driver = entity(new NpcEntity.Role(id, pack, null, "Driver", ""));
         when(((NpcEntity) driver).entity()).thenReturn(driver);
@@ -71,6 +74,12 @@ public class SpawnerTest {
         verify(driver).close();
         assertNull(spawner.live(id));
         assertEquals(List.of("driver null"), told);
+
+        assertTrue(warnings.isEmpty());
+        when(packs.get("demo")).thenReturn(null);
+        spawner.check();
+        spawner.check();
+        assertEquals(List.of("log.packMissing"), warnings);
     }
 
     /** A role that cannot be built takes away what is left of itself, not the other roles in its chunk. */

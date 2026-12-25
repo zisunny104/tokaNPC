@@ -51,12 +51,18 @@ public final class NpcCommand extends Command {
 
     /** What only the plugin itself can do. */
     public interface Reloader {
-        /** Installs and reads the packs again. */
-        void packs();
+        /** Installs and reads the packs again; returns those that failed, with the reasons. */
+        List<Note> packs();
 
-        /** Reads everything again; false when the placements could not be read. */
-        boolean all();
+        /** Reads everything again. */
+        Reloaded all();
     }
+
+    /**
+     * @param placements why the placements could not be read, or null
+     * @param packs      the packs that failed, with the reasons
+     */
+    public record Reloaded(Note placements, List<Note> packs) {}
 
     public NpcCommand(Server server, Texts texts, Supplier<Settings> settings, PackRegistry packs, PlacementStore placements,
                       Spawner spawner, ActionRegistry actions, Owned owned, Reloader reloader) {
@@ -80,11 +86,11 @@ public final class NpcCommand extends Command {
     /** Offers the packs, placements and worlds of now; sent to the players only when they changed. */
     public void refresh() {
         var worlds = server.getLevels().values().stream().map(Level::getFolderName).toList();
-        var next = List.of(packs.ids(), placements.ids(), worlds);
+        var next = List.of(packs.ids(), placements.ids(), owned.all().stream().map(Owned.Role::id).toList(), worlds);
         if (next.equals(offered)) return;
         offered = next;
         // Swapped in whole: the network thread encodes the command list at any moment.
-        setCommandParameters(Completion.forms(next.get(0), next.get(1), next.get(2)));
+        setCommandParameters(Completion.forms(next.get(0), next.get(1), next.get(2), next.get(3)));
         server.getOnlinePlayers().values().forEach(Player::sendCommandData);
     }
 
@@ -120,7 +126,11 @@ public final class NpcCommand extends Command {
         if (!admin) throw new Note.Refused("err.permission");
         switch (action) {
             case "list" -> list(sender, args);
-            case "info" -> info(sender, placement(args));
+            case "info" -> {
+                Owned.Role role = owned(args);
+                if (role == null) info(sender, placement(args));
+                else info(sender, role);
+            }
             case "place" -> place(sender, args);
             case "edit" -> {
                 if (args.length > 1) editor.edit(player(sender), placement(args).id());
@@ -143,14 +153,22 @@ public final class NpcCommand extends Command {
             case "time" -> time(sender, args);
             case "path" -> path(sender, args);
             case "tp" -> {
-                var one = placement(args);
-                player(sender).teleport(new Location(one.x(), one.y(), one.z(), player(sender).yaw, 0, level(one.world())));
+                Owned.Role role = owned(args);
+                if (role == null) {
+                    var one = placement(args);
+                    teleport(player(sender), one.world(), one.x(), one.y(), one.z());
+                } else {
+                    var at = now(role);
+                    teleport(player(sender), at.world(), at.x(), at.y(), at.z());
+                }
             }
             case "pack" -> packs(sender, args);
             case "actions" -> actions(sender);
             case "reload" -> {
-                boolean read = reloader.all();
-                sender.sendMessage(texts.text(read ? "msg.reloaded" : "msg.reloadedPartly"));
+                Reloaded result = reloader.all();
+                sender.sendMessage(texts.text(result.placements() == null ? "msg.reloaded" : "msg.reloadedPartly"));
+                if (result.placements() != null) sender.sendMessage(texts.text("pack.note", result.placements()));
+                failures(sender, result.packs());
             }
             case "status" -> sender.sendMessage(texts.text("msg.status", packs.all().size(), placements.all().size(),
                     settings.get().maxNpcs(), spawner.present().size(), actions.actions().size(), actions.conditions().size()));
@@ -173,8 +191,25 @@ public final class NpcCommand extends Command {
     private Placement placement(String[] args) {
         String id = need(args, 1);
         Placement found = placements.get(id.toLowerCase(Locale.ROOT));
+        Owned.Role role = found == null ? owned(args) : null;
+        if (role != null) throw new Note.Refused("err.owned", role.id(), role.owner());
         if (found == null) throw new Note.Refused("err.placement", id);
         return found;
+    }
+
+    /** The role of another plugin with this ID, or null. */
+    private Owned.Role owned(String[] args) { return owned.get(need(args, 1).toLowerCase(Locale.ROOT)); }
+
+    private void teleport(Player player, String world, double x, double y, double z) {
+        player.teleport(new Location(x, y, z, player.yaw, 0, level(world)));
+    }
+
+    /** The role with the position it has at this moment: it may have walked or ridden away. */
+    private Owned.Role now(Owned.Role role) {
+        var npc = spawner.live(role.id());
+        if (npc == null) return role;
+        var at = npc.entity();
+        return new Owned.Role(role.id(), role.owner(), role.pack(), at.getLevel().getFolderName(), at.x, at.y, at.z, (float) at.yaw, role.overrides());
     }
 
     private PackRegistry.Loaded pack(String[] args, int index) {
@@ -234,8 +269,10 @@ public final class NpcCommand extends Command {
         sender.sendMessage(texts.text(message, next.id(), where(next), next.pack()));
     }
 
-    private static String where(Placement one) {
-        return String.format(Locale.ROOT, "%s %.2f %.2f %.2f", one.world(), one.x(), one.y(), one.z());
+    private static String where(Placement one) { return where(one.world(), one.x(), one.y(), one.z()); }
+
+    private static String where(String world, double x, double y, double z) {
+        return String.format(Locale.ROOT, "%s %.2f %.2f %.2f", world, x, y, z);
     }
 
     private void place(CommandSender sender, String[] args) {
@@ -258,7 +295,17 @@ public final class NpcCommand extends Command {
         var next = one.at(spot.world(), spot.x(), spot.y(), spot.z(), args.length > 2 && spot.yaw() != null ? spot.yaw() : one.yaw());
         save(sender, next, "msg.moved");
         if (!one.path().isEmpty()) sender.sendMessage(texts.text(next.path().isEmpty() ? "msg.pathDropped" : "msg.pathMoved", next.id(), next.path().size()));
+        if (!next.path().isEmpty()) blocked(sender, next.id(), true);
     }
+
+    /** Warns about the parts of a patrol where the role would stop in front of blocks. */
+    private void blocked(CommandSender sender, String id, boolean all) {
+        var stretches = spawner.blocked(id, all);
+        if (stretches == null) sender.sendMessage(texts.text("msg.pathUnchecked"));
+        else for (var one : stretches) sender.sendMessage(texts.text("msg.pathBlocked", point(one.from()), point(one.to())));
+    }
+
+    private static Note point(int number) { return number == 0 ? new Note("msg.pathHome") : new Note("msg.pathPoint", number); }
 
     /** /npc path <id> add [seconds] | undo | clear | list */
     private void path(CommandSender sender, String[] args) {
@@ -271,6 +318,8 @@ public final class NpcCommand extends Command {
                 if (one.path().size() >= Placement.maxPoints()) throw new Note.Refused("err.pathFull", Placement.maxPoints());
                 int wait = args.length > 3 ? (int) Math.min(3600, number(args[3])) : 0;
                 save(sender, one.routed(new double[]{round(player.x), round(player.y), round(player.z), Math.max(0, wait)}, false), "msg.pathAdded");
+                blocked(sender, one.id(), false);
+                sender.sendMessage(texts.text("msg.pathHint"));
             }
             case "undo" -> save(sender, one.routed(null, false), "msg.pathUndone");
             case "clear" -> save(sender, one.routed(null, true), "msg.pathCleared");
@@ -347,10 +396,20 @@ public final class NpcCommand extends Command {
         return new Note(spawner.live(one.id()) != null ? "state.live" : "state.waiting");
     }
 
+    private Note state(Owned.Role role) {
+        try {
+            if (owned.resolve(role) == null) return new Note("state.noPack");
+        } catch (IllegalArgumentException wrong) {
+            return new Note("state.broken", Note.of(wrong));
+        }
+        return new Note(spawner.live(role.id()) != null ? "state.live" : "state.waiting");
+    }
+
     private void list(CommandSender sender, String[] args) {
         var lines = new ArrayList<>(placements.all().stream().map(one -> texts.text("list.row", one.id(), one.pack(), where(one), state(one))).toList());
         for (var role : owned.all())
             lines.add(texts.text("list.owned", role.id(), role.pack(), role.world() + " " + (int) Math.floor(role.x()) + " " + (int) Math.floor(role.y()) + " " + (int) Math.floor(role.z()), role.owner()));
+        if (placements.broken() != null) sender.sendMessage(texts.text("err.file.broken", placements.broken()));
         page(sender, texts.text("list.title", lines.size()), lines.isEmpty() ? List.of(texts.text("list.empty")) : lines, args, "list");
     }
 
@@ -362,7 +421,16 @@ public final class NpcCommand extends Command {
         if (loaded != null) buttons(sender, loaded.pack());
     }
 
-    /** The click, or every button of the first level, with what is wrong in it or below it. */
+    /** A role of another plugin can only be looked at here. */
+    private void info(CommandSender sender, Owned.Role role) {
+        var at = now(role);
+        Note state = state(role);
+        sender.sendMessage(texts.text("info.head", role.id(), role.pack(), where(at.world(), at.x(), at.y(), at.z()), at.yaw(), state));
+        sender.sendMessage(texts.text("info.owned", role.owner()));
+        if (!state.key().equals("state.noPack") && !state.key().equals("state.broken")) buttons(sender, owned.resolve(role).pack());
+    }
+
+    /** The click, or every button of the first level, and the reactions, with what is wrong in them. */
     private void buttons(CommandSender sender, NpcPack pack) {
         if (pack.click() != null) {
             var notes = actions.problems(pack.click());
@@ -376,6 +444,17 @@ public final class NpcCommand extends Command {
                 sender.sendMessage(texts.text("info.buttonOk", at, pack.buttons().get(i).label()));
         }
         problems.forEach((at, notes) -> notes.forEach(note -> sender.sendMessage(texts.text("info.buttonBad", at, note))));
+        for (var reaction : pack.reactions()) {
+            var notes = actions.problems(reaction);
+            if (notes.isEmpty()) sender.sendMessage(texts.text("info.reactionOk", reaction.row(), reaction.on()));
+            notes.forEach(note -> sender.sendMessage(texts.text("info.reactionBad", reaction.row(), reaction.on(), note)));
+        }
+    }
+
+    private void failures(CommandSender sender, List<Note> failed) {
+        if (failed.isEmpty()) return;
+        sender.sendMessage(texts.text("pack.failures", failed.size()));
+        failed.forEach(one -> sender.sendMessage(texts.text(one)));
     }
 
     private void packs(CommandSender sender, String[] args) {
@@ -387,10 +466,11 @@ public final class NpcCommand extends Command {
                         one.look().species() == null ? "player" : one.look().species().name(), one.notes().size()));
             }
             case "reload" -> {
-                reloader.packs();
+                var failed = reloader.packs();
                 spawner.refreshAll();
                 refresh();
                 sender.sendMessage(texts.text("pack.reloaded", packs.all().size()));
+                failures(sender, failed);
             }
             case "check" -> {
                 var one = pack(args, 2);

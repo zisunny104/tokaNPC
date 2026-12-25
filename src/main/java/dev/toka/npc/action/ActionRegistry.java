@@ -204,16 +204,27 @@ public final class ActionRegistry {
     /** The same for one button, such as the click of a pack. */
     public List<Note> problems(NpcPack.Button button) { return problems(List.of(button)).getOrDefault("1", List.of()); }
 
+    /** What keeps a reaction from ever happening. */
+    public List<Note> problems(NpcPack.Reaction reaction) {
+        var notes = new ArrayList<Note>();
+        conditions(reaction.require(), notes);
+        return notes;
+    }
+
+    private void conditions(List<NpcPack.Require> required, List<Note> notes) {
+        for (var require : required) {
+            Condition condition = conditions.get(require.id());
+            if (condition == null) notes.add(new Note("check.condition", require.id()));
+            else arguments(condition.required(), condition.optional(), require.args(), require.id(), notes);
+        }
+    }
+
     private void problems(List<NpcPack.Button> buttons, String path, Map<String, List<Note>> out) {
         for (int i = 0; i < buttons.size(); i++) {
             var button = buttons.get(i);
             var notes = new ArrayList<Note>();
             if (button.hidden() != null) notes.add(button.hidden());
-            for (var require : button.require()) {
-                Condition condition = conditions.get(require.id());
-                if (condition == null) notes.add(new Note("check.condition", require.id()));
-                else arguments(condition.required(), condition.optional(), require.args(), require.id(), notes);
-            }
+            conditions(button.require(), notes);
             if (!button.action().isEmpty()) action(button, notes);
             if (!notes.isEmpty()) out.put(path + (i + 1), notes);
             problems(button.buttons(), path + (i + 1) + ".", out);

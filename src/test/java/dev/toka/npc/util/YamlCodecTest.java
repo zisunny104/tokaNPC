@@ -17,6 +17,14 @@ public class YamlCodecTest {
             assertThrows(endless, Note.Refused.class, () -> YamlCodec.read(endless));
     }
 
+    @Test public void aMistakeSaysWhereItIs() {
+        for (String wrong : List.of("a: 1\nb: x: y\n", "a: 1\na: 2\n")) {
+            var note = assertThrows(wrong, Note.Refused.class, () -> YamlCodec.read(wrong)).note();
+            assertEquals("err.yamlAt", note.key());
+            assertEquals(2, note.args()[0]);
+        }
+    }
+
     @Test public void onlyPlainMappingsAreRead() {
         for (String wrong : List.of("[a]", "", "a: 1\na: 2", "a: !!java.util.Date 2026-12-25"))
             assertThrows(wrong, Note.Refused.class, () -> YamlCodec.read(wrong));

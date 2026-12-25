@@ -17,6 +17,7 @@ import dev.toka.npc.util.Texts;
 import dev.toka.npc.util.WarnOnce;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -75,10 +76,11 @@ public final class Spawner implements Listener {
         return found != null && found.pack().identity().uuid().equals(placement.packUuid()) ? found : null;
     }
 
-    private boolean ready(Placement placement) {
-        if (pack(placement) != null) return true;
-        if (warned.first("pack:" + placement.id())) warn.accept(new Note("log.packMissing", placement.id(), placement.pack()));
-        return false;
+    private boolean ready(Placement placement) { return ready(placement.id(), placement.pack(), pack(placement)); }
+
+    private boolean ready(String id, String pack, PackRegistry.Loaded found) {
+        if (found == null && warned.first("pack:" + id)) warn.accept(new Note("log.packMissing", id, pack));
+        return found != null;
     }
 
     private FullChunk chunk(String world, int x, int z) {
@@ -91,7 +93,7 @@ public final class Spawner implements Listener {
     public void check() {
         var wanted = wanted(placements.all(), this::ready, one -> there(one.id()) || chunk(one.world(), one.chunkX(), one.chunkZ()) != null, Instant.now());
         for (var role : owned.all())
-            if (there(role.id()) || chunk(role.world(), role.chunkX(), role.chunkZ()) != null) wanted.add(role.id());
+            if (ready(role.id(), role.pack(), packs.get(role.pack())) && (there(role.id()) || chunk(role.world(), role.chunkX(), role.chunkZ()) != null)) wanted.add(role.id());
         for (String id : List.copyOf(live.keySet()))
             if (!wanted.contains(id) || !there(id)) close(id);
         for (String id : wanted) if (!live.containsKey(id)) spawn(id);
@@ -135,7 +137,7 @@ public final class Spawner implements Listener {
                 if (loaded != null) spawn(id, chunk(role.world(), role.chunkX(), role.chunkZ()), loaded, new Vector3(role.x(), role.y(), role.z()), role.yaw(), "");
             } catch (IllegalArgumentException unusable) {
                 // The pack changed under the owner's fields.
-                if (warned.first("owned:" + id + unusable)) warn.accept(new Note("log.spawnFailed", id, unusable));
+                if (warned.first("owned:" + id + unusable)) warn.accept(new Note("log.spawnFailed", id, Note.of(unusable)));
             }
             return;
         }
@@ -204,6 +206,27 @@ public final class Spawner implements Listener {
         if (points.isEmpty()) return List.of();
         points.add(0, new Route.Point(placement.x(), placement.y(), placement.z(), 0));
         return points;
+    }
+
+    /** A part of a patrol between two of its points, by their numbers; 0 is the spot of the role. */
+    public record Stretch(int from, int to) {}
+
+    /**
+     * The parts of a patrol where blocks, or a chunk that is not loaded, would stop the role.
+     *
+     * @param all whether to look at the whole patrol, not only at the way to the last point and home from there
+     * @return null when the role is not there, so that its way cannot be measured
+     */
+    public List<Stretch> blocked(String id, boolean all) {
+        NpcEntity npc = live(id);
+        if (npc == null) return null;
+        var points = route(id);
+        var out = new ArrayList<Stretch>();
+        for (int from = all ? 0 : Math.max(0, points.size() - 2); from < points.size(); from++) {
+            int to = (from + 1) % points.size();
+            if (!Walker.clear(npc.entity(), points.get(from), points.get(to))) out.add(new Stretch(from, to));
+        }
+        return out;
     }
 
     /** The entity of a role, or null while it is not there. */

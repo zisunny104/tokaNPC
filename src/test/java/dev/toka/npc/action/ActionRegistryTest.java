@@ -51,6 +51,16 @@ public class ActionRegistryTest {
 
     private boolean usable(String row) { return actions.usable(buttons(row).getFirst(), player, about, Instant.parse("2026-12-25T12:00:00Z")); }
 
+    @Test public void aReactionThatCanNeverHappenIsFound() {
+        actions.register(new ActionRegistry.Condition(shop, "shop.vip", "", List.of("level"), List.of(), (p, a) -> true));
+        var reactions = NpcPackTest.parse(NpcPackTest.HEAD + "reactions:\n  - {on: near}\n  - {on: near, say: a, require: [{id: quest.done}]}\n"
+                + "  - {on: near, say: a, require: [{id: shop.vip}]}\n  - {on: near, say: a, require: [{id: shop.vip, args: {level: 1}}]}\n").reactions();
+        assertEquals(List.of(List.of("check.condition"), List.of("check.missing"), List.of()),
+                reactions.stream().map(one -> actions.problems(one).stream().map(Note::key).toList()).toList());
+        // The one that cannot be read is left out, and the others keep their numbers of the file.
+        assertEquals(List.of(2, 3, 4), reactions.stream().map(NpcPack.Reaction::row).toList());
+    }
+
     @Test public void idsAreCheckedAndBelongToOnePlugin() {
         for (String id : List.of("open", "Shop.open", "s.open", "shop.o", "shop.open.now"))
             assertThrows(id, IllegalArgumentException.class, () -> register(shop, id, null, (p, a) -> done(true)));

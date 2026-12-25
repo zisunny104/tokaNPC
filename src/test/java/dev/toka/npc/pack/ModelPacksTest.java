@@ -15,7 +15,9 @@ public class ModelPacksTest {
         Files.writeString(folder.resolve("robot").resolve("npc.yml"), "model: toka:robot\n");
         Files.writeString(robot.resolve("manifest.json"), "{}");
         Files.writeString(Files.createDirectories(folder.resolve("bare")).resolve("npc.yml"), "model: toka:bare\n");
-        var found = ModelPacks.find(folder, folder.resolve("cache"));
+        var found = ModelPacks.find(folder, folder.resolve("cache"), (pack, failure) -> fail(pack));
+        Files.write(Files.createDirectories(folder.resolve("big5")).resolve("npc.yml"), new byte[]{'n', ':', ' ', (byte) 0xB3, (byte) 0xC2});
+        assertEquals(1, ModelPacks.find(folder, folder.resolve("cache"), (pack, failure) -> fail(pack)).size());
         assertEquals(1, found.size());
         assertEquals("toka:robot", found.get(0).model());
         try (var zip = new ZipFile(found.get(0).resources().toFile())) {

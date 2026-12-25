@@ -15,6 +15,7 @@ public final class Models {
     /** @return false when it is too late, or the identifier belongs to somebody else */
     public static boolean register(String identifier) {
         if (REGISTERED.containsKey(identifier)) return true;
+        if (taken(identifier)) return false;
         EntityDefinition known = EntityManager.get().getDefinition(identifier);
         try {
             if (known == null) {
@@ -26,6 +27,12 @@ public final class Models {
         }
         REGISTERED.put(identifier, known);
         return true;
+    }
+
+    /** Whether another plugin has registered this identifier. By name: after /reload this class is another one, and its models stay. */
+    public static boolean taken(String identifier) {
+        EntityDefinition known = EntityManager.get().getDefinition(identifier);
+        return known != null && !known.getImplementation().getName().equals(ModelNpc.class.getName());
     }
 
     /** The registered model, or null; the role then shows its pack's ordinary appearance. */

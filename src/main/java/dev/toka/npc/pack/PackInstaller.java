@@ -13,8 +13,10 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -30,8 +32,13 @@ public final class PackInstaller {
 
     interface Mover { void move(Path from, Path to) throws IOException; }
 
-    /** Installs every ZIP; a refused one is reported and the others go on. */
-    public static void installAll(Path npcs, BiConsumer<String, Note> warn) throws IOException {
+    /**
+     * Installs every ZIP; a refused one is reported and the others go on.
+     *
+     * @return the refused ones with the reasons, for the administrator
+     */
+    public static List<Note> installAll(Path npcs, BiConsumer<String, Note> warn) throws IOException {
+        var failed = new ArrayList<Note>();
         Files.createDirectories(npcs);
         try (var files = Files.newDirectoryStream(npcs, "*.zip")) {
             for (Path file : files) {
@@ -39,10 +46,13 @@ public final class PackInstaller {
                 try (var input = Files.newInputStream(file)) {
                     install(npcs, input);
                 } catch (IOException | RuntimeException refused) {
-                    warn.accept(file.getFileName().toString(), Note.of(refused));
+                    String name = file.getFileName().toString();
+                    warn.accept(name, Note.of(refused));
+                    failed.add(new Note("pack.failed", name, Note.of(refused)));
                 }
             }
         }
+        return failed;
     }
 
     static boolean install(Path npcs, InputStream input) throws IOException {
@@ -138,7 +148,7 @@ public final class PackInstaller {
         return folder;
     }
 
-    private static String digest(Path folder) throws IOException {
+    static String digest(Path folder) throws IOException {
         MessageDigest sha;
         try {
             sha = MessageDigest.getInstance("SHA-256");

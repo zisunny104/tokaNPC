@@ -11,17 +11,14 @@ import cn.nukkit.item.Item;
 import cn.nukkit.level.Location;
 import cn.nukkit.plugin.Plugin;
 import cn.nukkit.plugin.PluginBase;
-import cn.nukkit.resourcepacks.ResourcePack;
-import cn.nukkit.resourcepacks.ZippedResourcePack;
 import dev.toka.i18n.Messages;
 import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.command.NpcCommand;
-import dev.toka.npc.entity.Models;
+import dev.toka.npc.entity.ModelResources;
 import dev.toka.npc.entity.NpcEntity;
 import dev.toka.npc.menu.ActionRunner;
 import dev.toka.npc.menu.ClickListener;
 import dev.toka.npc.menu.MenuController;
-import dev.toka.npc.pack.ModelPacks;
 import dev.toka.npc.pack.NpcPack;
 import dev.toka.npc.pack.PackInstaller;
 import dev.toka.npc.pack.PackRegistry;
@@ -64,19 +61,23 @@ public final class Main extends PluginBase implements Listener {
     private MenuController menus;
     private NpcCommand command;
     private Reactor reactor;
+    private ModelResources models;
 
-    /** Custom models can only be registered now; a model installed later shows after the next full restart. */
+    /** Custom models can only be registered now, so new ZIP files are installed first; one installed later shows after the next full restart. */
     @Override public void onLoad() {
         Path folder = getDataFolder().toPath();
+        models = new ModelResources(folder.resolve("npcs"));
         try {
-            var resources = new ArrayList<ResourcePack>();
-            for (var found : ModelPacks.find(folder.resolve("npcs"), folder.resolve("pack-cache"))) {
-                if (!Models.register(found.model())) continue;
-                resources.add(new ZippedResourcePack(found.resources().toFile()));
-            }
+            // A refused ZIP is refused again, and reported, when the packs are read.
+            PackInstaller.installAll(folder.resolve("npcs"), (file, note) -> {});
+        } catch (IOException | RuntimeException failure) {
+            getLogger().warning("packs: " + failure);
+        }
+        try {
+            var resources = models.load(folder.resolve("pack-cache"));
             if (resources.isEmpty()) return;
             var manager = getServer().getResourcePackManager();
-            manager.registerPackLoader(() -> List.copyOf(resources));
+            manager.registerPackLoader(() -> resources);
             manager.reloadPacks();
         } catch (IOException | RuntimeException failure) {
             getLogger().warning("models: " + failure);
@@ -89,7 +90,7 @@ public final class Main extends PluginBase implements Listener {
         settings = Settings.read(getConfig(), this::warn);
         Path folder = getDataFolder().toPath();
         registry = new ActionRegistry(this::warn, this::onServerThread);
-        packs = new PackRegistry(folder.resolve("npcs"), Main::item);
+        packs = new PackRegistry(folder.resolve("npcs"), Main::item, models::notes);
         placements = new PlacementStore(folder.resolve("npcs.yml"));
         owned = new Owned(packs, () -> settings.zone());
         spawner = new Spawner(this, packs, placements, texts, this::warn, this::nameStyle, owned);
@@ -102,9 +103,9 @@ public final class Main extends PluginBase implements Listener {
         var plugins = getServer().getPluginManager();
         for (Listener listener : List.of(this, spawner, reactor, new ClickListener(menus, this::announce))) plugins.registerEvents(listener, this);
         command = new NpcCommand(getServer(), texts, () -> settings, packs, placements, spawner, registry, owned, new NpcCommand.Reloader() {
-            @Override public void packs() { readPacks(); }
+            @Override public List<Note> packs() { return readPacks(); }
 
-            @Override public boolean all() { return reloadAll(); }
+            @Override public NpcCommand.Reloaded all() { return reloadAll(); }
         });
         plugins.registerEvents(command.editor(), this);
         var commands = getServer().getCommandMap();
@@ -116,6 +117,8 @@ public final class Main extends PluginBase implements Listener {
         scheduler.scheduleDelayedRepeatingTask(this, () -> {
             spawner.check();
             menus.purge();
+            // Here and not in placeRole: a changed completion goes to every player.
+            command.refresh();
         }, 100, 100);
         scheduler.scheduleDelayedRepeatingTask(this, new Gaze(spawner, () -> settings, reactor::busy)::turn, 5, 5);
         scheduler.scheduleDelayedRepeatingTask(this, reactor::step, 10, 1);
@@ -143,43 +146,48 @@ public final class Main extends PluginBase implements Listener {
         }
     }
 
-    /** Installs new ZIP files and reads all packs. */
-    private void readPacks() {
+    /**
+     * Installs new ZIP files and reads all packs.
+     *
+     * @return the ZIP files and packs that failed, with the reasons
+     */
+    private List<Note> readPacks() {
+        var failed = new ArrayList<Note>();
         try {
-            PackInstaller.installAll(getDataFolder().toPath().resolve("npcs"), this::warnPack);
-            packs.load(settings.zone(), this::warnPack);
-            for (var loaded : packs.all())
-                if (!loaded.pack().model().isEmpty() && Models.definition(loaded.pack().model()) == null)
-                    warnPack(loaded.pack().id(), new Note("log.modelMissing", loaded.pack().model()));
+            failed.addAll(PackInstaller.installAll(getDataFolder().toPath().resolve("npcs"), this::warnPack));
+            failed.addAll(packs.load(settings.zone(), this::warnPack));
         } catch (IOException failure) {
-            warn(new Note("log.packsUnreadable", failure.getMessage()));
+            var unreadable = new Note("log.packsUnreadable", failure.getMessage());
+            warn(unreadable);
+            failed.add(unreadable);
         }
+        return failed;
     }
 
     private void warnPack(String pack, Note note) { warn(new Note("log.pack", pack, note)); }
 
-    /** @return whether npcs.yml was read; if not, the placements in memory stay */
-    private boolean readPlacements() {
+    /** @return why npcs.yml could not be read, or null; the placements in memory stay then */
+    private Note readPlacements() {
         try {
             placements.load(settings.zone(), (id, note) -> warn(new Note("log.placement", id, note)));
-            return true;
+            return null;
         } catch (Note.Refused broken) {
             warn(new Note("log.placementsUnreadable", broken.note()));
-            return false;
+            return broken.note();
         }
     }
 
     /** /npc reload: the config, the texts, the packs and the placements. */
-    private boolean reloadAll() {
+    private NpcCommand.Reloaded reloadAll() {
         reloadConfig();
         texts.language(getConfig().getString("language", "zh-TW"));
         settings = Settings.read(getConfig(), this::warn);
         registry.clearWarnings();
-        readPacks();
-        boolean read = readPlacements();
+        var failed = readPacks();
+        Note broken = readPlacements();
         spawner.refreshAll();
         command.refresh();
-        return read;
+        return new NpcCommand.Reloaded(broken, failed);
     }
 
     /** The same settings a player's name tag is made from, so the two cannot drift apart. */
@@ -203,8 +211,8 @@ public final class Main extends PluginBase implements Listener {
     }
 
     private boolean announce(Player player, NpcEntity npc) {
-        // A sneaking administrator edits the role instead of talking to it.
-        if (player.isSneaking() && player.hasPermission(Permissions.ADMIN) && owned.get(npc.role().id()) == null) {
+        // A sneaking administrator edits the role instead of talking to it, or sees which plugin it belongs to.
+        if (player.isSneaking() && player.hasPermission(Permissions.ADMIN)) {
             command.editor().edit(player, npc.role().id());
             return false;
         }

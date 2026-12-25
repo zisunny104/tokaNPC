@@ -65,7 +65,7 @@ public final class Editor implements Listener {
     public void edit(Player player, String id) {
         Placement one = placements.get(id);
         if (one == null) {
-            run(player, "info", id); // says that there is none
+            run(player, "info", id); // says that there is none, or which plugin it belongs to
             return;
         }
         var window = new FormWindowSimple(texts.text("edit.row", one.id(), one.pack()), texts.text("edit.where", one.world(),
@@ -110,9 +110,18 @@ public final class Editor implements Listener {
         });
     }
 
+    /** Says so when the placement was removed while the window was open. */
+    private Placement present(Player player, String id) {
+        Placement one = placements.get(id);
+        if (one == null) run(player, "info", id);
+        return one;
+    }
+
     private void name(Player player, String id) {
+        Placement one = present(player, id);
+        if (one == null) return;
         var window = new FormWindowCustom(texts.text("edit.name"));
-        window.addElement(new ElementInput(texts.text("edit.nameLabel"), "", placements.get(id).name()));
+        window.addElement(new ElementInput(texts.text("edit.nameLabel"), "", one.name()));
         show(player, window, answered -> {
             String name = ((FormResponseCustom) answered.getResponse()).getInputResponse(0).strip();
             var words = new ArrayList<>(List.of("name", id));
@@ -122,7 +131,9 @@ public final class Editor implements Listener {
     }
 
     private void time(Player player, String id) {
-        var rule = placements.get(id).whenText();
+        Placement one = present(player, id);
+        if (one == null) return;
+        var rule = one.whenText();
         var window = new FormWindowCustom(texts.text("edit.time"));
         window.addElement(new ElementInput(texts.text("edit.fromLabel"), "2027-01-01", String.valueOf(rule.getOrDefault("from", ""))));
         window.addElement(new ElementInput(texts.text("edit.untilLabel"), "2027-01-08", String.valueOf(rule.getOrDefault("until", ""))));
@@ -134,13 +145,15 @@ public final class Editor implements Listener {
     }
 
     private void pack(Player player, String id) {
+        Placement one = present(player, id);
+        if (one == null) return;
         var ids = packs.ids();
         if (ids.isEmpty()) {
             player.sendMessage(texts.text("edit.noPacks"));
             return;
         }
         var window = new FormWindowCustom(texts.text("edit.pack"));
-        window.addElement(new ElementDropdown(texts.text("edit.packLabel"), ids, Math.max(0, ids.indexOf(placements.get(id).pack()))));
+        window.addElement(new ElementDropdown(texts.text("edit.packLabel"), ids, Math.max(0, ids.indexOf(one.pack()))));
         show(player, window, answered -> again(player, id, "pack-set", id,
                 ((FormResponseCustom) answered.getResponse()).getDropdownResponse(0).getElementContent()));
     }

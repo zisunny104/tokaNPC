@@ -33,9 +33,9 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
     private static final Set<String> FIELDS = Set.of("id", "uuid", "version", "format", "title", "name", "entity", "skin", "arms", "hand",
             "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "click", "buttons", "reactions", "model");
     private static final Set<String> REACTION_FIELDS = Set.of("on", "play", "sound", "say", "cooldown", "chance", "when", "require", "permission");
-    /** An event of another plugin, such as train.arrive. */
     /** The identifier of a custom entity, such as toka:robot. */
     public static final String MODEL_ID = "(?!minecraft:)[a-z][a-z0-9_]{0,31}:[a-z][a-z0-9_]{0,31}";
+    /** An event of another plugin, such as train.arrive. */
     public static final String EVENT = "[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]{1,31}";
     private static final Set<String> BUTTON_FIELDS = Set.of("label", "icon", "action", "args", "buttons", "require", "reply", "text", "permission", "when");
 
@@ -79,9 +79,10 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
      * @param sound    a sound of the game such as mob.cat.meow, or empty
      * @param cooldown seconds before the same player causes it again; for idle, the usual pause
      * @param chance   percent of the times it happens
+     * @param row      its number in the file, from 1
      */
     public record Reaction(String on, String play, String sound, List<String> say, int cooldown, int chance, Schedule when,
-                           List<Require> require, String permission) {}
+                           List<Require> require, String permission, int row) {}
 
     private static boolean shows(String text) {
         return !text.isBlank() && text.codePointCount(0, text.length()) <= 48 && text.chars().noneMatch(Character::isISOControl);
@@ -183,14 +184,14 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
         }
         var out = new ArrayList<Reaction>();
         for (int i = 0; i < rows.size(); i++) {
-            Reaction read = rows.get(i) instanceof Map<?, ?> row ? reaction(row, human, zone) : null;
+            Reaction read = rows.get(i) instanceof Map<?, ?> row ? reaction(row, i + 1, human, zone) : null;
             if (read == null) notes.add(new Note("warn.reaction", i + 1));
             else out.add(read);
         }
         return List.copyOf(out);
     }
 
-    private static Reaction reaction(Map<?, ?> row, boolean human, ZoneId zone) {
+    private static Reaction reaction(Map<?, ?> row, int number, boolean human, ZoneId zone) {
         // YAML reads a bare "on" key as true.
         Object on = row.containsKey("on") ? row.get("on") : row.get(Boolean.TRUE);
         for (Object key : row.keySet())
@@ -223,7 +224,7 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
                 }
             }
             String permission = row.get("permission") == null ? "" : String.valueOf(row.get("permission"));
-            return new Reaction(event, play, sound, say, cooldown, chance, Schedule.parse(row.get("when"), zone), List.copyOf(require), permission);
+            return new Reaction(event, play, sound, say, cooldown, chance, Schedule.parse(row.get("when"), zone), List.copyOf(require), permission, number);
         } catch (IllegalArgumentException wrong) {
             return null;
         }

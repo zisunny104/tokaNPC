@@ -136,7 +136,8 @@ public class PackInstallerTest {
         Files.write(npcs.resolve("a.zip"), new byte[]{1, 2, 3});
         Files.write(npcs.resolve("b.zip"), zip(Map.of("demo/npc.yml", spec("demo", uuid, "1.0.0"))));
         List<String> warnings = new ArrayList<>();
-        PackInstaller.installAll(npcs, (file, note) -> warnings.add(file));
+        var failed = PackInstaller.installAll(npcs, (file, note) -> warnings.add(file));
+        assertEquals(1, failed.size());
         assertEquals(List.of("a.zip"), warnings);
         assertTrue(installed().contains("1.0.0"));
     }

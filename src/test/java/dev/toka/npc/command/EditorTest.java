@@ -31,6 +31,29 @@ public class EditorTest {
         verify(player, never()).showFormWindow(any(FormWindow.class));
     }
 
+    /** The administrator clicks a button of a window whose placement somebody removed meanwhile. */
+    @Test public void aPlacementRemovedMeanwhileIsNotFound() {
+        when(player.hasPermission(Permissions.ADMIN)).thenReturn(true);
+        when(player.showFormWindow(any(FormWindow.class))).thenReturn(7);
+        var one = mock(dev.toka.npc.place.Placement.class);
+        for (int button : new int[]{3, 4, 5}) {
+            when(placements.get("baker-1")).thenReturn(one);
+            editor.edit(player, "baker-1");
+            when(placements.get("baker-1")).thenReturn(null);
+            var response = mock(cn.nukkit.form.response.FormResponseSimple.class);
+            when(response.getClickedButtonId()).thenReturn(button);
+            var window = mock(cn.nukkit.form.window.FormWindowSimple.class);
+            when(window.getResponse()).thenReturn(response);
+            var event = mock(PlayerFormRespondedEvent.class);
+            when(event.getPlayer()).thenReturn(player);
+            when(event.getFormID()).thenReturn(7);
+            when(event.getWindow()).thenReturn(window);
+            when(event.getResponse()).thenReturn(response);
+            editor.onForm(event);
+        }
+        verify(command, times(3)).execute(player, "npc", new String[]{"info", "baker-1"});
+    }
+
     @Test public void anAnswerWithoutThePermissionDoesNothing() {
         when(player.hasPermission(Permissions.ADMIN)).thenReturn(true);
         when(player.showFormWindow(any(FormWindow.class))).thenReturn(7);

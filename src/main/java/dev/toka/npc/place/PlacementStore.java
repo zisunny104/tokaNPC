@@ -30,6 +30,9 @@ public final class PlacementStore {
     private final Map<String, Placement> placed = new TreeMap<>();
     /** The text this object last read or wrote; null when there was no file. */
     private String source;
+    /** Why the file could not be read the last time, with the text that was in it; null after it was read. */
+    private Note broken;
+    private String brokenText;
 
     public PlacementStore(Path file) { this.file = file; }
 
@@ -39,6 +42,21 @@ public final class PlacementStore {
     /** Reads the file; when it is broken this throws and what was in memory stays. */
     public void load(ZoneId zone, BiConsumer<String, Note> warn) {
         String text = read();
+        try {
+            load(text, zone, warn);
+            broken = null;
+            brokenText = null;
+        } catch (Note.Refused refused) {
+            broken = refused.note();
+            brokenText = text;
+            throw refused;
+        }
+    }
+
+    /** What is wrong in the file since it was last read, or null. Until it is corrected and read again, nothing can be saved. */
+    public Note broken() { return broken; }
+
+    private void load(String text, ZoneId zone, BiConsumer<String, Note> warn) {
         var next = new TreeMap<String, Placement>();
         if (text != null && !text.isBlank()) {
             Map<?, ?> root = YamlCodec.read(text);
@@ -154,7 +172,11 @@ public final class PlacementStore {
             Files.createDirectories(target.getParent());
             temporary = Files.createTempFile(target.getParent(), "npcs-", ".tmp");
             Files.writeString(temporary, text, StandardCharsets.UTF_8);
-            if (!Objects.equals(source, read())) throw new Note.Refused("err.file.changed");
+            String present = read();
+            if (!Objects.equals(source, present)) {
+                if (broken != null && Objects.equals(brokenText, present)) throw new Note.Refused("err.file.broken", broken);
+                throw new Note.Refused("err.file.changed");
+            }
             try {
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException plain) {

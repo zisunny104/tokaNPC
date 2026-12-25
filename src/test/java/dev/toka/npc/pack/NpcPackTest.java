@@ -92,7 +92,7 @@ public class NpcPackTest {
         refused("err.pack.format", HEAD.replace("format: 1", "format: 2"));
         refused("err.pack.name", HEAD.replace("Demo", "''"));
         refused("err.pack.name", HEAD.replace("Demo", "x".repeat(49)));
-        refused("err.yaml", HEAD + "name: Twice\n");
+        refused("err.yamlAt", HEAD + "name: Twice\n");
     }
 
     @Test public void aWrongButtonRefusesThePack() {

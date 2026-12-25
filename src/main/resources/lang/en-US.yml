@@ -71,6 +71,11 @@ time:
 # ${0} = ID, ${1} = position, ${2} = pack
 msg:
   pathAdded: '§bPoint added to the route of §a${0}'
+  pathBlocked: '§eThe way from ${0} to ${1} may be blocked, or its chunk is not loaded. The role would stop there; add a point at corners and stairs.'
+  pathHome: its spot
+  pathPoint: 'point ${0}'
+  pathUnchecked: '§7The role is not there now, so its way was not checked for blocks.'
+  pathHint: '§7The role stops while a player is within 2.5 blocks. Step back to see it walk.'
   pathUndone: '§bLast point removed from §a${0}'
   pathCleared: '§bRoute of §a${0} §bcleared'
   pathMoved: '§7The ${1} points of its route moved along; check them with /npc path ${0} list.'
@@ -130,15 +135,19 @@ state:
   noPack: pack missing
   badWhen: invalid time rule
   notNow: outside its time
+  broken: 'settings cannot be used: ${0}'
 
 info:
   head: '§a${0} §7${1} §b${2} §7yaw ${3} · ${4}'
+  owned: '§7Managed by ${0}, set it up there'
   name: '§7Name override: §r${0}'
   when: '§7Time rule: ${0}'
   clickOk: '§7Click runs §r${0} §aOK'
   clickBad: '§7Click §e${0}'
   buttonOk: '§7Button ${0} §r${1} §aOK'
   buttonBad: '§7Button ${0} §e${1}'
+  reactionOk: '§7Reaction ${0} §r${1} §aOK'
+  reactionBad: '§7Reaction ${0} §r${1} §e${2}'
 
 pack:
   title: '§6Role packs §7(${0})'
@@ -146,6 +155,9 @@ pack:
   reloaded: '§bPacks read again: §a${0}'
   checked: '§6${0} §7${1}'
   note: '§e${0}'
+  failures: '§ePacks or ZIP files that were not updated: ${0}'
+  failed: '§e${0}: ${1}'
+  failedKept: '§e${0}: ${1}, keeping version ${2} that was loaded before'
 
 actions:
   row: '§a${0} §b${1} §e${2} §7${3} (${4})'
@@ -170,6 +182,9 @@ warn:
   entity: 'appearance ${0} is not supported, using the built-in skin'
   skin: 'skin ${0} cannot be used (${1}), using the built-in skin'
   when: 'invalid time rule (${0}), it will not appear'
+  modelBroken: 'the resource pack of the model could not be read at the start (${0}); showing the ordinary appearance. Correct it and restart the server'
+  modelTaken: 'model ${0} is registered by another plugin; showing the ordinary appearance. Choose another identifier'
+  modelChanged: 'the resource pack of the model changed since the start; it takes effect after a full restart'
   keptOld: 'keeping version ${0} that was loaded before'
 
 err:
@@ -179,6 +194,7 @@ err:
   usage: '§eSee /npc help'
   player: '§eUse this in the game, or add at <world> <x> <y> <z>'
   placement: '§eNo placement ${0}'
+  owned: '§e${0} is managed by ${1}, set it up there'
   packUnknown: '§eNo pack ${0}'
   world: '§eWorld ${0} is not loaded'
   number: '§eInvalid number ${0}'
@@ -190,6 +206,7 @@ err:
   when: '§eThe time rule of ${0} is invalid; correct npcs.yml and run /npc reload'
   other: '${0}'
   yaml: 'invalid YAML: ${0}'
+  yamlAt: 'invalid YAML near line ${0}, column ${1}: ${2}'
   pack:
     missing: 'field ${0} is missing'
     id: 'invalid id ${0}: it starts with a lower case letter and equals the folder name'
@@ -217,6 +234,7 @@ err:
     row: 'invalid ${0}'
     read: 'cannot read: ${0}'
     write: '§cCannot save: ${0}'
+    broken: '§enpcs.yml has an error and nothing can be saved until it is corrected. ${0}. Then run /npc reload'
     changed: '§enpcs.yml was changed by hand and was not overwritten. Run /npc reload first'
 
 log:

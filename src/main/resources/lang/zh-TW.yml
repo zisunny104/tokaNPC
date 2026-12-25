@@ -71,6 +71,11 @@ time:
 # ${0}＝編號、${1}＝位置、${2}＝角色包
 msg:
   pathAdded: '§b已在 §a${0} §b的路線加一點'
+  pathBlocked: '§e從${0}到${1}可能走不過去：有方塊擋住，或那裡的區塊沒有載入。角色會停在前面，請在轉角或樓梯多加一點。'
+  pathHome: 擺放處
+  pathPoint: '第 ${0} 點'
+  pathUnchecked: '§7角色現在不在，沒有檢查路上的方塊。'
+  pathHint: '§7有玩家在 2.5 格內時角色會停下，走遠一點才看得到它走。'
   pathUndone: '§b已拿掉 §a${0} §b路線的最後一點'
   pathCleared: '§b已清除 §a${0} §b的路線'
   pathMoved: '§7巡邏路線的 ${1} 個點已跟著平移，請用 /npc path ${0} list 確認。'
@@ -130,15 +135,19 @@ state:
   noPack: 缺少角色包
   badWhen: 出現時間格式不正確
   notNow: 不在出現時間
+  broken: '設定無法使用：${0}'
 
 info:
   head: '§a${0} §7${1} §b${2} §7面向 ${3} · ${4}'
+  owned: '§7由 ${0} 管理，請到該插件設定'
   name: '§7覆寫名稱：§r${0}'
   when: '§7出現時間：${0}'
   clickOk: '§7點擊執行 §r${0} §a正常'
   clickBad: '§7點擊執行 §e${0}'
   buttonOk: '§7按鈕 ${0} §r${1} §a正常'
   buttonBad: '§7按鈕 ${0} §e${1}'
+  reactionOk: '§7反應 ${0} §r${1} §a正常'
+  reactionBad: '§7反應 ${0} §r${1} §e${2}'
 
 pack:
   title: '§6角色包 §7（共 ${0} 個）'
@@ -146,6 +155,9 @@ pack:
   reloaded: '§b已重新讀取角色包，共 §a${0} §b個。'
   checked: '§6${0} §7${1}'
   note: '§e${0}'
+  failures: '§e其中 ${0} 個角色包或 ZIP 沒有更新：'
+  failed: '§e${0}：${1}'
+  failedKept: '§e${0}：${1}，沿用先前載入的 ${2} 版'
 
 actions:
   row: '§a${0} §b${1} §e${2} §7${3}（${4}）'
@@ -170,6 +182,9 @@ warn:
   entity: '外型 ${0} 不支援，改用內建造型'
   skin: '造型 ${0} 無法使用（${1}），改用內建造型'
   when: '出現時間格式不正確（${0}），不會出現'
+  modelBroken: '啟動時無法讀取模型的資源包（${0}），改用一般外型；修正後請完整重啟'
+  modelTaken: '模型 ${0} 已由其他插件登記，改用一般外型；請換一個識別碼'
+  modelChanged: '模型的資源包在啟動後變更過，完整重啟後才會生效'
   keptOld: '沿用先前載入的 ${0} 版'
 
 err:
@@ -179,6 +194,7 @@ err:
   usage: '§e用法請見 /npc help'
   player: '§e請在遊戲內使用，或加上 at <世界> <x> <y> <z>'
   placement: '§e找不到擺放編號 ${0}'
+  owned: '§e${0} 由 ${1} 管理，請到該插件設定'
   packUnknown: '§e找不到角色包 ${0}'
   world: '§e世界 ${0} 未載入'
   number: '§e數值 ${0} 不正確'
@@ -190,6 +206,7 @@ err:
   when: '§e${0} 的出現時間格式不正確，請先修正 npcs.yml 再執行 /npc reload'
   other: '${0}'
   yaml: 'YAML 格式錯誤：${0}'
+  yamlAt: 'YAML 格式錯誤，第 ${0} 行第 ${1} 個字附近：${2}'
   pack:
     missing: '缺少欄位 ${0}'
     id: 'id ${0} 不正確，需為小寫英文開頭且與資料夾同名'
@@ -217,6 +234,7 @@ err:
     row: '${0} 不正確'
     read: '無法讀取：${0}'
     write: '§c無法存檔：${0}'
+    broken: '§enpcs.yml 內容有錯誤，修正前不能存檔。${0}。請修正後執行 /npc reload'
     changed: '§enpcs.yml 已被外部修改，未存檔。請先執行 /npc reload'
 
 log:

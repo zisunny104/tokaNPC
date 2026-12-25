@@ -17,7 +17,8 @@ import java.util.Map;
 final class Completion {
     private Completion() {}
 
-    static Map<String, CommandParameter[]> forms(List<String> packs, List<String> ids, List<String> worlds) {
+    /** @param owned the roles of other plugins, which can only be looked at */
+    static Map<String, CommandParameter[]> forms(List<String> packs, List<String> ids, List<String> owned, List<String> worlds) {
         var pack = named("pack", "TokaNpcPack", packs);
         var id = named("id", "TokaNpcId", ids);
         var newId = CommandParameter.newType("newId", CommandParamType.STRING);
@@ -30,7 +31,10 @@ final class Completion {
         out.put("help", form(word("action", "TokaNpcHelp", "help"), page));
         out.put("basic", form(word("action", "TokaNpcBasic", "actions", "reload", "status")));
         out.put("list", form(word("action", "TokaNpcList", "list"), page));
-        out.put("one", form(word("action", "TokaNpcOne", "info", "show", "hide", "tp"), id));
+        out.put("one", form(word("action", "TokaNpcOne", "show", "hide"), id));
+        var all = new ArrayList<>(ids);
+        all.addAll(owned);
+        out.put("look", form(word("action", "TokaNpcLook", "info", "tp"), named("id", "TokaNpcAnyId", all)));
         var anyId = named("id", "TokaNpcId", ids);
         anyId.optional = true;
         out.put("edit", form(word("action", "TokaNpcEdit", "edit"), anyId));

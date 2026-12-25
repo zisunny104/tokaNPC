@@ -25,11 +25,11 @@ public class NpcCommandTest {
     }
 
     @Test public void completionIsLowerCaseAndEveryListHasOneContent() {
-        check(Completion.forms(List.of("baker", "station_cat"), List.of("baker-1"), List.of("Chuklok", "world")));
+        check(Completion.forms(List.of("baker", "station_cat"), List.of("baker-1"), List.of("tokatrain:north"), List.of("Chuklok", "world")));
     }
 
     @Test public void emptyListsBecomePlainText() {
-        var forms = Completion.forms(List.of(), List.of(), List.of());
+        var forms = Completion.forms(List.of(), List.of(), List.of(), List.of());
         check(forms);
         assertNull(forms.get("place")[1].enumData);
         assertNull(forms.get("one")[1].enumData);
@@ -37,12 +37,18 @@ public class NpcCommandTest {
 
     @Test public void everyCommandOfTheHelpCanBeCompleted() throws Exception {
         var offered = new TreeSet<String>();
-        Completion.forms(List.of("a"), List.of("b"), List.of("c")).values().forEach(form -> offered.addAll(form[0].enumData.getValues()));
+        Completion.forms(List.of("a"), List.of("b"), List.of("d:e"), List.of("c")).values().forEach(form -> offered.addAll(form[0].enumData.getValues()));
         var written = new TreeSet<String>();
         var matcher = java.util.regex.Pattern.compile("§e/npc ([a-z|-]+)").matcher(
                 java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/lang/zh-TW.yml")));
         while (matcher.find()) written.addAll(List.of(matcher.group(1).split("\\|")));
         assertEquals(written, offered);
+    }
+
+    @Test public void rolesOfPluginsAreOfferedOnlyWhereTheyCanBeUsed() {
+        var forms = Completion.forms(List.of(), List.of("baker-1"), List.of("tokatrain:north"), List.of());
+        assertEquals(List.of("baker-1", "tokatrain:north"), forms.get("look")[1].enumData.getValues());
+        assertEquals(List.of("baker-1"), forms.get("one")[1].enumData.getValues());
     }
 
     @Test public void coordinatesAreReadLikeInTheGame() {
