@@ -64,6 +64,18 @@ public final class Main extends PluginBase implements Listener {
     private ModelResources models;
 
     /** Custom models can only be registered now, so new ZIP files are installed first; one installed later shows after the next full restart. */
+    /** Adds what a new version brought to config.yml, keeping the owner's values. */
+    private void updateConfig() {
+        try (var template = getResource("config.yml")) {
+            var added = dev.toka.i18n.ConfigUpdate.apply(getDataFolder().toPath().resolve("config.yml"), template);
+            if (added.isEmpty()) return;
+            reloadConfig();
+            getLogger().info("config.yml: added " + added + ", previous file kept as config.yml.bak");
+        } catch (java.io.IOException | RuntimeException failure) {
+            getLogger().warning("config.yml: " + failure);
+        }
+    }
+
     @Override public void onLoad() {
         Path folder = getDataFolder().toPath();
         models = new ModelResources(folder.resolve("npcs"));
@@ -86,6 +98,7 @@ public final class Main extends PluginBase implements Listener {
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        updateConfig();
         texts = new Texts(new Messages(getClass().getClassLoader(), getDataFolder().toPath(), getConfig().getString("language", "zh-TW"), getLogger()::warning));
         settings = Settings.read(getConfig(), this::warn);
         Path folder = getDataFolder().toPath();

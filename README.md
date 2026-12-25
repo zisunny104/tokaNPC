@@ -192,3 +192,5 @@ when:
 需要 Nukkit。tokaRewards 為選用，提供 `rewards.claim`、`rewards.activity`、`rewards.menu`。
 
 jar 內已包含 tokaI18n（GPL-3.0）與 SnakeYAML（Apache-2.0）。Java 版本見 `pom.xml`。建置：`build.ps1`。授權 GPL-3.0。
+
+更新插件後，`config.yml` 會自動補上新的選項並保留原本的值，舊檔另存為 `config.yml.bak`。
