@@ -321,8 +321,13 @@ public final class NpcCommand extends Command {
         if (loaded != null) buttons(sender, loaded.pack());
     }
 
-    /** Every button of the first level with what is wrong in it or below it. */
+    /** The click, or every button of the first level, with what is wrong in it or below it. */
     private void buttons(CommandSender sender, NpcPack pack) {
+        if (pack.click() != null) {
+            var notes = actions.problems(pack.click());
+            if (notes.isEmpty()) sender.sendMessage(texts.text("info.clickOk", pack.click().action()));
+            notes.forEach(note -> sender.sendMessage(texts.text("info.clickBad", note)));
+        }
         var problems = actions.problems(pack.buttons());
         for (int i = 0; i < pack.buttons().size(); i++) {
             String at = String.valueOf(i + 1);

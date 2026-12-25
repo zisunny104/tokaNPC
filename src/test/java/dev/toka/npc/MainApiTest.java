@@ -27,7 +27,7 @@ public class MainApiTest {
         Class<?> api = Class.forName("dev.toka.npc.Main");
         var register = api.getMethod("registerAction", Plugin.class, String.class, String.class, String.class,
                 String[].class, String[].class, BiPredicate.class, BiFunction.class);
-        BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run = (p, args) -> CompletableFuture.completedFuture(true);
+        BiFunction<Player, Map<String, String>, CompletionStage<Map<String, String>>> run = (p, args) -> CompletableFuture.completedFuture(Map.of("result", "done"));
         BiPredicate<Player, Map<String, String>> test = (p, args) -> true;
         Object[] call = {shop, "shop.open", "Open", "Opens", new String[0], new String[0], null, run};
         var early = assertThrows(java.lang.reflect.InvocationTargetException.class, () -> register.invoke(null, call));

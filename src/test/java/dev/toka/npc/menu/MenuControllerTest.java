@@ -16,9 +16,12 @@ import dev.toka.npc.util.Texts;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -27,6 +30,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 public class MenuControllerTest {
@@ -39,12 +43,18 @@ public class MenuControllerTest {
     private final List<String> said = new ArrayList<>();
     private final AtomicInteger ran = new AtomicInteger();
     private final AtomicReference<Boolean> open = new AtomicReference<>(true);
-    private CompletableFuture<Boolean> ending = CompletableFuture.completedFuture(true);
-    private final MenuController menus = new MenuController(actions, spawner, () -> new Settings(ZoneOffset.UTC, 100, 5, 8), texts);
+    private CompletableFuture<Map<String, String>> ending = CompletableFuture.completedFuture(Map.of("result", "done"));
+    private final Clock clock = mock(Clock.class);
+    private final ActionRunner runner = new ActionRunner(actions, () -> new Settings(ZoneOffset.UTC, 100, 5, 8), texts, clock);
+    private final MenuController menus = new MenuController(actions, runner, spawner, () -> new Settings(ZoneOffset.UTC, 100, 5, 8), texts);
     private NpcEntity npc;
 
     @Before public void people() {
         when(texts.text(anyString(), any(Object[].class))).thenAnswer(call -> call.getArgument(0));
+        when(texts.text(eq("menu.say"), any(Object[].class))).thenAnswer(call -> call.getArgument(1) + ": " + call.getArgument(2));
+        when(texts.lines(anyString())).thenAnswer(call -> List.of(call.<String>getArgument(0)));
+        now(Instant.parse("2026-12-25T12:00:00Z"));
+        when(player.getName()).thenReturn("Ann");
         when(player.getUniqueId()).thenReturn(UUID.randomUUID());
         when(player.isOnline()).thenReturn(true);
         when(player.isAlive()).thenReturn(true);
@@ -55,6 +65,11 @@ public class MenuControllerTest {
         Plugin shop = mock(Plugin.class);
         when(shop.getName()).thenReturn("shop");
         actions.register(new ActionRegistry.Action(shop, "shop.open", "", "", List.of(), List.of(), (p, a) -> open.get(), (p, a) -> { ran.incrementAndGet(); return ending; }));
+    }
+
+    private void now(Instant now) {
+        when(clock.instant()).thenReturn(now);
+        when(clock.millis()).thenReturn(now.toEpochMilli());
     }
 
     private void role(String more) {
@@ -78,103 +93,144 @@ public class MenuControllerTest {
     }
 
     @Test public void onlyUsableButtonsAreShownAndRun() {
-        role("greeting: Hi\nbuttons: [{label: A, action: shop.none}, {label: B, action: shop.open, reply: Bye}, {label: C, text: T, permission: demo.no}]");
-        menus.open(player, npc);
+        role("greeting: Hi\nbuttons: [{label: A, action: shop.none}, {label: B, action: shop.open, reply: Bye}, {label: C, text: T, permission: demo.no}, {label: D, text: T}]");
+        menus.click(player, npc);
         assertEquals("Hi", windows.getLast().getContent());
-        assertEquals(List.of("B"), buttons());
+        assertEquals(List.of("B", "D"), buttons());
         press(0);
         assertEquals(1, ran.get());
-        assertEquals(List.of("menu.say"), said);
-    }
-
-    /** An action that asks or pays first: the role says nothing until it is settled, and then only when it worked. */
-    @Test public void theReplyWaitsForTheEndOfTheAction() {
-        role("buttons: [{label: B, action: shop.open, reply: Bye}]");
-        for (Boolean end : new Boolean[]{false, null, true}) {
-            ending = new CompletableFuture<>();
-            menus.open(player, npc);
-            press(0);
-            assertTrue(said.isEmpty());
-            ending.complete(end);
-        }
-        assertEquals(List.of("menu.say"), said);
-        ending = new CompletableFuture<>();
-        menus.open(player, npc);
-        press(0);
-        when(player.isOnline()).thenReturn(false);
-        ending.complete(true);
-        assertEquals(1, said.size());
+        assertEquals(List.of("Demo: Bye"), said);
     }
 
     @Test public void withoutUsableButtonsOnlyTheGreetingIsSaid() {
         role("greeting: Meow\nbuttons: [{label: A, action: shop.none}]");
-        menus.open(player, npc);
+        menus.click(player, npc);
         assertTrue(windows.isEmpty());
-        assertEquals(List.of("menu.say"), said);
+        assertEquals(List.of("Demo: Meow"), said);
+        role("greeting: Meow");
+        menus.click(player, npc);
+        assertEquals("Demo: Meow", said.getLast());
+        role("buttons: [{label: A, action: shop.none}]");
+        menus.click(player, npc);
+        assertEquals("a click is never left without an answer", "Demo: reply.closed", said.getLast());
     }
 
-    @Test public void guidesHavePagesAndSubmenusLeadBack() {
-        role("buttons: [{label: A, buttons: [{label: B, text: [One, Two, Three]}]}]");
-        menus.open(player, npc);
+    @Test public void submenusLeadBackAndGuidesAreSaid() {
+        role("buttons: [{label: A, buttons: [{label: B, text: [One, Two]}, {label: C, text: T}]}, {label: D, text: T}]");
+        menus.click(player, npc);
         press(0);
-        assertEquals(List.of("B", "menu.back"), buttons());
-        press(0);
-        assertEquals("One", windows.getLast().getContent());
-        assertEquals(List.of("menu.next", "menu.back"), buttons());
-        press(0);
-        assertEquals(List.of("menu.next", "menu.previous", "menu.back"), buttons());
-        press(0);
-        assertEquals("Three", windows.getLast().getContent());
-        press(0);
-        assertEquals("Two", windows.getLast().getContent());
+        assertEquals(List.of("B", "C", "menu.back"), buttons());
         press(2);
-        assertEquals(List.of("B", "menu.back"), buttons());
-        press(1);
-        assertEquals(List.of("A"), buttons());
+        assertEquals(List.of("A", "D"), buttons());
+        press(0);
+        int open = windows.size();
+        press(0);
+        assertEquals(open, windows.size());
+        assertEquals(List.of("Demo: One", "Demo: Two"), said);
+    }
+
+    @Test public void aSingleUsableButtonNeedsNoWindow() {
+        role("buttons: [{label: A, action: shop.open, reply: Bye}, {label: B, action: shop.none}]");
+        menus.click(player, npc);
+        assertEquals(List.of("Demo: Bye"), said);
+        role("buttons: [{label: A, text: [One, Two]}]");
+        menus.click(player, npc);
+        assertEquals("Demo: Two", said.getLast());
+        assertTrue(windows.isEmpty());
+        role("buttons: [{label: A, buttons: [{label: B, text: T}, {label: C, text: T}]}]");
+        menus.click(player, npc);
+        assertEquals("no way back to a level without a choice", List.of("B", "C"), buttons());
+    }
+
+    /** The click of a role with its own action: no window, one result at a time, and always an answer. */
+    @Test public void aClickRunsTheActionAtOnce() {
+        role("click: {action: shop.open, permission: demo.vip, reply: {done: 'Here, {player} - {amount}', closed: Shut}}");
+        menus.click(player, npc);
+        assertEquals(List.of("Demo: Shut"), said);
+        when(player.hasPermission("demo.vip")).thenReturn(true);
+        open.set(false); // available only hides buttons; the action itself says that it is closed
+        ending = new CompletableFuture<>();
+        var first = ending;
+        menus.click(player, npc);
+        menus.click(player, npc);
+        assertEquals(1, ran.get());
+        first.complete(Map.of("result", "done", "amount", "4"));
+        assertEquals("Demo: Here, Ann - 4", said.getLast());
+        ending = CompletableFuture.completedFuture(Map.of("result", "closed"));
+        menus.click(player, npc);
+        assertEquals(2, ran.get());
+        assertEquals("Demo: Shut", said.getLast());
+        ending = new CompletableFuture<>();
+        menus.click(player, npc);
+        now(Instant.parse("2026-12-25T12:00:10Z"));
+        menus.click(player, npc);
+        assertEquals("a result that never comes does not block for ever", 4, ran.get());
+        role("click: {action: shop.none}");
+        menus.forget(player.getUniqueId());
+        menus.click(player, npc);
+        assertEquals("Demo: reply.failed", said.getLast());
+        assertTrue(windows.isEmpty());
+    }
+
+    /** An action that takes a while: the role says nothing until it is settled. */
+    @Test public void theReplyWaitsForTheEndOfTheAction() {
+        role("click: {action: shop.open, reply: Bye}");
+        for (String end : new String[]{"used", null, "done"}) {
+            ending = new CompletableFuture<>();
+            menus.click(player, npc);
+            assertTrue(said.isEmpty());
+            ending.complete(end == null ? null : Map.of("result", end));
+            if (end != null) assertEquals(end.equals("done") ? "Demo: Bye" : "Demo: reply.used", said.removeLast());
+        }
+        ending = new CompletableFuture<>();
+        menus.click(player, npc);
+        when(player.isOnline()).thenReturn(false);
+        ending.complete(Map.of("result", "done"));
+        assertTrue(said.isEmpty());
     }
 
     @Test public void answersAreCheckedAgain() {
-        role("buttons: [{label: B, action: shop.open}]");
-        menus.open(player, npc);
+        role("buttons: [{label: B, action: shop.open}, {label: Z, text: T}]");
+        menus.click(player, npc);
         open.set(false);
         press(0);
         assertEquals(List.of("menu.unavailable"), said);
         open.set(true);
 
-        menus.open(player, npc);
+        menus.click(player, npc);
         when(player.distanceSquared((Entity) npc)).thenReturn(65.0);
         press(0);
         assertEquals("menu.far", said.getLast());
         when(player.distanceSquared((Entity) npc)).thenReturn(64.0);
 
-        menus.open(player, npc);
+        menus.click(player, npc);
         when(spawner.live("demo-1")).thenReturn(null);
         press(0);
         assertEquals("menu.expired", said.getLast());
 
-        role("buttons: [{label: Other, action: shop.open}]");
+        role("buttons: [{label: Other, action: shop.open}, {label: Z, text: T}]");
         press(0);
         assertEquals(0, ran.get());
     }
 
     @Test public void aPackChangedMeanwhileIsNotUsedWithItsOldButtons() {
-        role("buttons: [{label: B, action: shop.open}]");
-        menus.open(player, npc);
-        role("buttons: [{label: B, action: shop.open, permission: vip}]");
+        role("buttons: [{label: B, action: shop.open}, {label: Z, text: T}]");
+        menus.click(player, npc);
+        role("buttons: [{label: B, action: shop.open, permission: vip}, {label: Z, text: T}]");
         press(0);
         assertEquals(List.of("menu.unavailable"), said);
     }
 
     @Test public void oldAndForeignAnswersAreDropped() {
-        role("buttons: [{label: B, action: shop.open}]");
-        menus.open(player, npc);
-        menus.open(player, npc);
+        role("buttons: [{label: B, action: shop.open}, {label: Z, text: T}]");
+        menus.click(player, npc);
+        menus.click(player, npc);
         answer(1, 0);
         assertEquals(0, ran.get());
         answer(2, 0);
         answer(2, 0);
         assertEquals(1, ran.get());
-        menus.open(player, npc);
+        menus.click(player, npc);
         menus.forget(player.getUniqueId());
         press(0);
         assertEquals(1, ran.get());

@@ -13,6 +13,7 @@ import dev.toka.i18n.Messages;
 import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.command.NpcCommand;
 import dev.toka.npc.entity.NpcEntity;
+import dev.toka.npc.menu.ActionRunner;
 import dev.toka.npc.menu.ClickListener;
 import dev.toka.npc.menu.MenuController;
 import dev.toka.npc.pack.PackInstaller;
@@ -26,6 +27,7 @@ import dev.toka.npc.util.Texts;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
@@ -57,7 +59,8 @@ public final class Main extends PluginBase implements Listener {
         packs = new PackRegistry(folder.resolve("npcs"), Main::item);
         placements = new PlacementStore(folder.resolve("npcs.yml"));
         spawner = new Spawner(this, packs, placements, texts, this::warn);
-        menus = new MenuController(registry, spawner, () -> settings, texts);
+        var runner = new ActionRunner(registry, () -> settings, texts, Clock.systemUTC());
+        menus = new MenuController(registry, runner, spawner, () -> settings, texts);
         instance = this;
         readPacks();
         readPlacements();
@@ -179,13 +182,14 @@ public final class Main extends PluginBase implements Listener {
      * @param optional  names of the arguments it may give
      * @param available whether the button is shown now; must be quick and touch no files; may be null
      * @param run       runs on the server thread when a player presses the button. The stage it returns ends when the matter is
-     *                  settled, on any thread: true when it worked, which makes the role say its reply; false when it did not and
-     *                  the player has been told why; null when the player dropped it, such as by closing a window. An action that
-     *                  knows at once returns CompletableFuture.completedFuture(true). A stage that never ends does no harm.
+     *                  settled, on any thread, with a map: "result" is a code such as done, used, full, closed or failed, and the
+     *                  other entries fill the placeholders of what the role says for it. "next" may be an ISO instant. The action
+     *                  itself says nothing. Null means there is nothing to say, such as when the player closed a window. An
+     *                  action that knows at once returns CompletableFuture.completedFuture(Map.of("result", "done")).
      */
     public static void registerAction(Plugin owner, String id, String name, String description, String[] required, String[] optional,
                                       BiPredicate<Player, Map<String, String>> available,
-                                      BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run) {
+                                      BiFunction<Player, Map<String, String>, CompletionStage<Map<String, String>>> run) {
         service().register(new ActionRegistry.Action(owner, id, name, description, words(required), words(optional), available, run));
     }
 

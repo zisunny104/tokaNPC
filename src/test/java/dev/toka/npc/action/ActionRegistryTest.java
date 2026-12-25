@@ -34,15 +34,16 @@ public class ActionRegistryTest {
         return plugin;
     }
 
-    private void register(Plugin owner, String id, BiPredicate<Player, Map<String, String>> available, BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run, String... required) {
+    private void register(Plugin owner, String id, BiPredicate<Player, Map<String, String>> available, BiFunction<Player, Map<String, String>, CompletionStage<Map<String, String>>> run, String... required) {
         actions.register(new ActionRegistry.Action(owner, id, "Name", "Text", List.of(required), List.of("note"), available, run));
     }
 
-    private static CompletionStage<Boolean> done(boolean worked) { return CompletableFuture.completedFuture(worked); }
+    private static CompletionStage<Map<String, String>> done(boolean worked) { return CompletableFuture.completedFuture(Map.of("result", worked ? "done" : "used")); }
 
-    private List<ActionRegistry.Outcome> run(String row) {
-        var out = new ArrayList<ActionRegistry.Outcome>();
-        actions.run(buttons(row).getFirst(), player, about, out::add);
+    /** The codes; "-" for nothing to say. */
+    private List<String> run(String row) {
+        var out = new ArrayList<String>();
+        actions.run(buttons(row).getFirst(), player, about, result -> out.add(result == null ? "-" : result.code()));
         return out;
     }
 
@@ -56,7 +57,7 @@ public class ActionRegistryTest {
         register(shop, "shop.open", null, (p, a) -> done(true));
         assertThrows(IllegalStateException.class, () -> register(other, "shop.open", null, (p, a) -> done(true)));
         register(plugin("shop"), "shop.open", null, (p, a) -> done(false));
-        assertEquals(List.of(ActionRegistry.Outcome.REFUSED), run("{label: L, action: shop.open}"));
+        assertEquals(List.of("used"), run("{label: L, action: shop.open}"));
         actions.unregister(other, "shop.open");
         assertEquals(1, actions.actions().size());
         actions.unregister(shop, "shop.open");
@@ -107,7 +108,7 @@ public class ActionRegistryTest {
     @Test public void callbacksGetTheirArgumentsAndCannotChangeThem() {
         var seen = new AtomicReference<Map<String, String>>();
         register(shop, "shop.open", null, (p, a) -> { seen.set(a); return done(true); });
-        assertEquals(List.of(ActionRegistry.Outcome.DONE), run("{label: L, action: shop.open, args: {page: 2}}"));
+        assertEquals(List.of("done"), run("{label: L, action: shop.open, args: {page: 2}}"));
         assertEquals(Map.of("page", "2", "npc.id", "demo-1"), seen.get());
         assertThrows(UnsupportedOperationException.class, () -> seen.get().put("x", "y"));
     }
@@ -116,50 +117,62 @@ public class ActionRegistryTest {
         register(shop, "shop.open", null, (p, a) -> { throw new IllegalStateException("broken"); });
         register(shop, "shop.link", (p, a) -> { throw new NoSuchMethodError("gone"); }, (p, a) -> done(true));
         for (int i = 0; i < 3; i++) {
-            assertEquals(List.of(ActionRegistry.Outcome.FAILED), run("{label: L, action: shop.open}"));
+            assertEquals(List.of("failed"), run("{label: L, action: shop.open}"));
             assertFalse(usable("{label: L, action: shop.link}"));
         }
         assertEquals(2, warnings.size());
     }
 
     @Test public void theOutcomeComesWhenTheActionEnds() {
-        var ending = new AtomicReference<CompletableFuture<Boolean>>();
+        var ending = new AtomicReference<CompletableFuture<Map<String, String>>>();
         register(shop, "shop.pay", null, (p, a) -> { ending.set(new CompletableFuture<>()); return ending.get(); });
         String pay = "{label: L, action: shop.pay}";
         var paid = run(pay);
         assertTrue(paid.isEmpty());
-        ending.get().complete(true);
-        assertEquals(List.of(ActionRegistry.Outcome.DONE), paid);
+        ending.get().complete(Map.of("result", "done"));
+        assertEquals(List.of("done"), paid);
         var dropped = run(pay);
         ending.get().complete(null);
-        assertEquals(List.of(ActionRegistry.Outcome.DROPPED), dropped);
+        assertEquals(List.of("-"), dropped);
         assertTrue(warnings.isEmpty());
         var broken = run(pay);
         ending.get().completeExceptionally(new IllegalStateException("no money left"));
-        assertEquals(List.of(ActionRegistry.Outcome.FAILED), broken);
+        assertEquals(List.of("failed"), broken);
         assertEquals(1, warnings.size());
         register(shop, "shop.pay", null, (p, a) -> null);
-        assertEquals(List.of(ActionRegistry.Outcome.FAILED), run(pay));
+        assertEquals(List.of("failed"), run(pay));
+    }
+
+    @Test public void theDataComesWithTheCode() {
+        var data = new java.util.HashMap<String, String>();
+        data.put("result", "used");
+        data.put("next", "soon");
+        data.put("left", null);
+        register(shop, "shop.open", null, (p, a) -> CompletableFuture.completedFuture(data), "page");
+        var out = new ArrayList<ActionRegistry.Result>();
+        actions.run(buttons("{label: L, action: shop.open, args: {page: 1}}").getFirst(), player, about, out::add);
+        assertEquals(List.of(new ActionRegistry.Result("used", Map.of("next", "soon"))), out);
+        assertEquals("never without an argument it needs", List.of("failed"), run("{label: L, action: shop.open}"));
     }
 
     /** What a caller by reflection can get wrong: the compiler does not see it. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     @Test public void aWrongResultTypeIsAFailure() {
         register(shop, "shop.old", null, (BiFunction) (p, a) -> true);
-        assertEquals(List.of(ActionRegistry.Outcome.FAILED), run("{label: L, action: shop.old}"));
-        register(shop, "shop.old", null, (BiFunction) (p, a) -> CompletableFuture.completedFuture("yes"));
-        assertEquals(List.of(ActionRegistry.Outcome.FAILED), run("{label: L, action: shop.old}"));
+        assertEquals(List.of("failed"), run("{label: L, action: shop.old}"));
+        register(shop, "shop.old", null, (BiFunction) (p, a) -> CompletableFuture.completedFuture(true));
+        assertEquals(List.of("failed"), run("{label: L, action: shop.old}"));
     }
 
     @Test public void resultsAreHandledOnTheServerThread() {
         var tasks = new ArrayList<Runnable>();
         var registry = new ActionRegistry(warnings::add, tasks::add);
         registry.register(new ActionRegistry.Action(shop, "shop.open", "", "", List.of(), List.of(), null, (p, a) -> done(true)));
-        var out = new ArrayList<ActionRegistry.Outcome>();
+        var out = new ArrayList<ActionRegistry.Result>();
         registry.run(buttons("{label: L, action: shop.open}").getFirst(), player, about, out::add);
         assertTrue(out.isEmpty());
         tasks.getFirst().run();
-        assertEquals(List.of(ActionRegistry.Outcome.DONE), out);
+        assertEquals("done", out.getFirst().code());
     }
 
     @Test public void theCheckNamesWhatIsWrong() {

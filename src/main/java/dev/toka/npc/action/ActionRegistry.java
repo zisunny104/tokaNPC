@@ -25,11 +25,22 @@ import java.util.function.Function;
 
 /** What other plugins offer: actions a button can run and conditions it can require. Their failures end here. */
 public final class ActionRegistry {
-    /** How an action ended: it worked; it did not and the player knows why; the player dropped it; or it broke. */
-    public enum Outcome { DONE, REFUSED, DROPPED, FAILED }
+    /** The key under which an action hands back its code. */
+    private static final String RESULT = "result";
+
+    /**
+     * How an action ended.
+     *
+     * @param code such as done or used: which of the lines the role says
+     * @param data the values for the placeholders of that line
+     */
+    public record Result(String code, Map<String, String> data) {
+        /** The pack does not let the player do it now, or the action broke or is missing. */
+        public static final Result CLOSED = new Result("closed", Map.of()), FAILED = new Result("failed", Map.of());
+    }
 
     public record Action(Plugin owner, String id, String name, String description, List<String> required, List<String> optional,
-                         BiPredicate<Player, Map<String, String>> available, BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run) {}
+                         BiPredicate<Player, Map<String, String>> available, BiFunction<Player, Map<String, String>, CompletionStage<Map<String, String>>> run) {}
 
     public record Condition(Plugin owner, String id, String description, List<String> required, List<String> optional,
                             BiPredicate<Player, Map<String, String>> test) {}
@@ -100,6 +111,16 @@ public final class ActionRegistry {
      * @param about the npc.* values handed to the callbacks
      */
     public boolean usable(NpcPack.Button button, Player player, Map<String, String> about, Instant now) {
+        if (!allowed(button, player, about, now)) return false;
+        if (!button.buttons().isEmpty()) return button.buttons().stream().anyMatch(child -> usable(child, player, about, now));
+        if (button.action().isEmpty()) return true;
+        Action action = actions.get(button.action());
+        return action != null && button.args().keySet().containsAll(action.required())
+                && (action.available() == null || test(action.id(), action.available(), player, merged(button.args(), about)));
+    }
+
+    /** Whether the pack lets this player do it now: its when, permission and require. Says nothing about the action itself. */
+    public boolean allowed(NpcPack.Button button, Player player, Map<String, String> about, Instant now) {
         if (button.hidden() != null || !button.when().matches(now)) return false;
         if (!button.permission().isEmpty() && !player.hasPermission(button.permission())) return false;
         for (var require : button.require()) {
@@ -109,11 +130,7 @@ public final class ActionRegistry {
                     || require.args().keySet().stream().anyMatch(name -> !knows(condition.required(), condition.optional(), name))
                     || !test(condition.id(), condition.test(), player, merged(require.args(), about))) return false;
         }
-        if (!button.buttons().isEmpty()) return button.buttons().stream().anyMatch(child -> usable(child, player, about, now));
-        if (button.action().isEmpty()) return true;
-        Action action = actions.get(button.action());
-        return action != null && button.args().keySet().containsAll(action.required())
-                && (action.available() == null || test(action.id(), action.available(), player, merged(button.args(), about)));
+        return true;
     }
 
     private boolean test(String id, BiPredicate<Player, Map<String, String>> test, Player player, Map<String, String> args) {
@@ -128,12 +145,13 @@ public final class ActionRegistry {
     /**
      * Runs the action of a button.
      *
-     * @param done gets the outcome on the server thread, now or much later; never, when the action does not end
+     * @param done gets the result on the server thread, now or much later; null when there is nothing to say; never, when the
+     *             action does not end
      */
-    public void run(NpcPack.Button button, Player player, Map<String, String> about, Consumer<Outcome> done) {
+    public void run(NpcPack.Button button, Player player, Map<String, String> about, Consumer<Result> done) {
         Action action = actions.get(button.action());
-        if (action == null) {
-            done.accept(Outcome.FAILED);
+        if (action == null || !button.args().keySet().containsAll(action.required())) {
+            done.accept(Result.FAILED);
             return;
         }
         CompletionStage<?> ending;
@@ -141,18 +159,22 @@ public final class ActionRegistry {
             ending = Objects.requireNonNull(action.run().apply(player, merged(button.args(), about)), "result");
         } catch (Exception | LinkageError failure) {
             failed(action.id(), failure);
-            done.accept(Outcome.FAILED);
+            done.accept(Result.FAILED);
             return;
         }
-        ending.whenComplete((value, failure) -> serverThread.execute(() -> done.accept(outcome(action.id(), value, failure))));
+        ending.whenComplete((value, failure) -> serverThread.execute(() -> done.accept(result(action.id(), value, failure))));
     }
 
-    private Outcome outcome(String id, Object value, Throwable failure) {
-        if (failure == null && value == null) return Outcome.DROPPED;
-        if (failure == null && value instanceof Boolean worked) return worked ? Outcome.DONE : Outcome.REFUSED;
-        if (failure == null) failed(id, new ClassCastException(value.getClass().getName()));
+    private Result result(String id, Object value, Throwable failure) {
+        if (failure == null && value == null) return null;
+        if (failure == null && value instanceof Map<?, ?> map && map.get(RESULT) instanceof String code) {
+            var data = new LinkedHashMap<String, String>();
+            map.forEach((key, one) -> { if (one != null && !RESULT.equals(key)) data.put(String.valueOf(key), String.valueOf(one)); });
+            return new Result(code, Collections.unmodifiableMap(data));
+        }
+        if (failure == null) failed(id, new IllegalArgumentException("no " + RESULT + ": " + value));
         else failed(id, failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure);
-        return Outcome.FAILED;
+        return Result.FAILED;
     }
 
     private void failed(String id, Throwable failure) {
@@ -173,6 +195,9 @@ public final class ActionRegistry {
         problems(buttons, "", out);
         return out;
     }
+
+    /** The same for one button, such as the click of a pack. */
+    public List<Note> problems(NpcPack.Button button) { return problems(List.of(button)).getOrDefault("1", List.of()); }
 
     private void problems(List<NpcPack.Button> buttons, String path, Map<String, List<Note>> out) {
         for (int i = 0; i < buttons.size(); i++) {

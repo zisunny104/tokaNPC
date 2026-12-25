@@ -18,15 +18,17 @@ import java.util.UUID;
 /**
  * One role pack as written in npc.yml. A wrong identity, name or button refuses the pack; a wrong appearance option only
  * leaves a note and takes its default.
+ *
+ * @param click the one action a click runs; null when the role has buttons or only talks
  */
 public record NpcPack(Identity identity, String name, Appearance appearance, NameMode nameMode, boolean looksAtPlayer,
-                      List<String> greeting, String useText, List<Button> buttons, List<Note> notes) {
+                      List<String> greeting, String useText, Button click, List<Button> buttons, List<Note> notes) {
     static final String FILE = "npc.yml";
     /** The form of the IDs of actions and conditions. */
     public static final String CALL_ID = "[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]{1,31}";
     static final int FORMAT = 1, MAX_BUTTONS = 16, MAX_DEPTH = 3;
     private static final Set<String> FIELDS = Set.of("id", "uuid", "version", "format", "name", "entity", "skin", "arms", "hand",
-            "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "buttons");
+            "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "click", "buttons");
     private static final Set<String> BUTTON_FIELDS = Set.of("label", "icon", "action", "args", "buttons", "require", "reply", "text", "permission", "when");
 
     public enum NameMode { ALWAYS, LOOK, NEVER }
@@ -52,10 +54,12 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
 
     /**
      * One of action, buttons and text is filled.
+     *
+     * @param reply  what the role says for a result of the action, by its code; what is missing comes from the language file
      * @param hidden why the button is never shown, or null
      */
     public record Button(String label, String icon, String action, Map<String, String> args, List<Button> buttons, List<String> text,
-                         List<Require> require, List<String> reply, String permission, Schedule when, Note hidden) {}
+                         List<Require> require, Map<String, List<String>> reply, String permission, Schedule when, Note hidden) {}
 
     public String id() { return identity.id(); }
 
@@ -98,8 +102,11 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
                 read.choice("arms", "wide", "slim").equals("slim"), read.text("hand", ""), Collections.unmodifiableMap(armor),
                 read.bool("baby", false), read.whole("variant"), read.whole("color"), read.choice("pose", "stand", "sit").equals("sit"), read.scale());
         var mode = NameMode.valueOf(read.choice("name-visible", "always", "look", "never").toUpperCase(Locale.ROOT));
+        Button click = data.get("click") == null ? null : click(data.get("click"), name, zone);
+        var buttons = buttons(data.get("buttons"), "", 1, zone);
+        if (click != null && !buttons.isEmpty()) throw new Note.Refused("err.pack.click");
         return new NpcPack(identity, name, appearance, mode, read.bool("look-at-player", true), lines(data.get("greeting"), "greeting"),
-                read.text("use-text", ""), buttons(data.get("buttons"), "", 1, zone), List.copyOf(notes));
+                read.text("use-text", ""), click, buttons, List.copyOf(notes));
     }
 
     /** Appearance options: a wrong value leaves a note and the default. */
@@ -160,6 +167,16 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
         return List.copyOf(out);
     }
 
+    /** A button without a face, with an action. */
+    private static Button click(Object value, String name, ZoneId zone) {
+        if (!(value instanceof Map<?, ?> row)) throw new Note.Refused("err.pack.button", "click", "-");
+        for (String shown : List.of("label", "icon", "text", "buttons"))
+            if (row.containsKey(shown)) throw new Note.Refused("err.pack.button", "click", shown);
+        var whole = new LinkedHashMap<Object, Object>(row);
+        whole.put("label", name);
+        return button(whole, "click", MAX_DEPTH, zone);
+    }
+
     private static Button button(Object value, String at, int depth, ZoneId zone) {
         if (!(value instanceof Map<?, ?> row)) throw new Note.Refused("err.pack.button", at, "-");
         Note hidden = null;
@@ -194,7 +211,19 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
             throw new Note.Refused("err.pack.when", at, wrong.getMessage());
         }
         return new Button(label, string(row, "icon", at), action, args(row.get("args"), at), children, text, List.copyOf(require),
-                lines(row.get("reply"), at + " reply"), string(row, "permission", at), when, hidden);
+                replies(row.get("reply"), at), string(row, "permission", at), when, hidden);
+    }
+
+    /** A text or a list is what the role says when it worked; a mapping has lines for each result. */
+    private static Map<String, List<String>> replies(Object value, String at) {
+        if (value == null) return Map.of();
+        if (!(value instanceof Map<?, ?> codes)) return Map.of("done", lines(value, at + " reply"));
+        var out = new LinkedHashMap<String, List<String>>();
+        codes.forEach((code, said) -> {
+            if (!String.valueOf(code).matches("[a-z][a-z0-9-]{0,31}")) throw new Note.Refused("err.pack.button", at, "reply." + code);
+            out.put(String.valueOf(code), lines(said, at + " reply." + code));
+        });
+        return Collections.unmodifiableMap(out);
     }
 
     private static String string(Map<?, ?> row, String key, String at) {

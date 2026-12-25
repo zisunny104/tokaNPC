@@ -35,11 +35,35 @@ menu:
   use: Talk
   say: '${0}§r: ${1}'
   back: Back
-  next: 'Next (${0}/${1})'
-  previous: 'Previous (${0}/${1})'
   unavailable: '§eNot available right now.'
   expired: '§eThis menu has expired. Click the role again.'
   far: '§eToo far away. Move closer to the role.'
+
+# What a role says for the result of an action when its pack has no line. The first one whose placeholders all have a value.
+reply:
+  done: ['Here you are: {items}.']
+  used: ['You already had yours. Come back from {next}.', 'You already had yours. Thanks for stopping by.']
+  full:
+    - 'Your inventory has no room for {left}. I keep it for you; free {slots} slots and click me again.'
+    - 'Your inventory is full. Free some slots and click me again.'
+  partial:
+    - 'Here you are: {items}. There is no room for {left}, so I keep it for you; free {slots} slots and click me again.'
+    - 'Not everything fits. Free some slots and click me again.'
+  kept:
+    - 'Here you are: {items}. I cannot hand out {left} right now and keep it for you. Click me again later.'
+    - 'I cannot hand out {left} right now and keep it for you. Click me again later.'
+    - 'I cannot hand it out right now. Click me again later.'
+  review: ['I am not sure you got everything. If something is missing, please tell an administrator.']
+  unmet: ['Not yet: {reason}.', 'You cannot have this yet. Come back later.']
+  closed: ['It has not started. Come back from {next}.', 'This is not open right now. Come back later.']
+  failed: ['I am too busy right now. Please come back later.']
+
+# How {next} is written. ${0} = time, ${1} = month, ${2} = day, ${3} = year
+time:
+  today: 'today ${0}'
+  tomorrow: 'tomorrow ${0}'
+  date: '${1}/${2} ${0}'
+  year: '${3}/${1}/${2} ${0}'
 
 # ${0} = ID, ${1} = position, ${2} = pack
 msg:
@@ -74,6 +98,8 @@ info:
   head: '§a${0} §7${1} §b${2} §7yaw ${3} · ${4}'
   name: '§7Name override: §r${0}'
   when: '§7Time rule: ${0}'
+  clickOk: '§7Click runs §r${0} §aOK'
+  clickBad: '§7Click §e${0}'
   buttonOk: '§7Button ${0} §r${1} §aOK'
   buttonBad: '§7Button ${0} §e${1}'
 
@@ -135,6 +161,7 @@ err:
     buttons: 'buttons must be a list, at most ${0} on a level'
     depth: 'at most ${0} levels of buttons'
     button: 'button ${0}: invalid ${1}'
+    click: a pack has click or buttons, not both
     kind: 'button ${0} needs exactly one of action, buttons and text'
     when: 'button ${0}: invalid time rule: ${1}'
   zip:

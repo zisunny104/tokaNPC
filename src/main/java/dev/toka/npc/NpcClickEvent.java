@@ -6,7 +6,7 @@ import cn.nukkit.event.Cancellable;
 import cn.nukkit.event.HandlerList;
 import cn.nukkit.event.player.PlayerEvent;
 
-/** A player clicked a role; cancelled, its menu does not open. Part of the public API. */
+/** A player clicked a role; cancelled, the role does not react. Part of the public API. */
 public final class NpcClickEvent extends PlayerEvent implements Cancellable {
     private static final HandlerList HANDLERS = new HandlerList();
     private final String id, pack;

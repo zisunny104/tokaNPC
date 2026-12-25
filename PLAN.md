@@ -50,7 +50,7 @@
 | --- | --- | --- |
 | 外型與姿勢 | 玩家造型或生物、手持物、坐姿 | 角色包 |
 | 反應 | 靠近、點擊、成功時的表現（第 2.2 節） | 角色包 |
-| 內容 | 招呼語、按鈕；按鈕是「說話」或「呼叫動作」 | 角色包 |
+| 內容 | 台詞、`click` 直接執行的動作，或 `buttons` 選單 | 角色包 |
 | 條件 `require` | 其他插件判斷的前提，例如持有物品、任務進度 | 各插件註冊的條件 |
 | 時間規則 `when` | 什麼時候出現、按鈕什麼時候有 | 角色包的按鈕、擺放資料 |
 | 權限 `permission` | 誰看得到按鈕 | 角色包 |
@@ -62,7 +62,7 @@
 
 | 角色 | 組法 |
 | --- | --- |
-| 麵包師傅 | 說話按鈕 + `rewards.claim`，活動為每日一次、無限期 |
+| 麵包師傅 | `click` 執行 `rewards.claim`，各種結果的台詞，活動為每日一次、無限期 |
 | 導覽員 | 說話按鈕 + `portal.point` |
 | 櫃台 | `regions.household`、`shop.open` |
 | 節慶角色 | 任一角色包 + 擺放的 `when` 設日期區間 + 限定活動 |
@@ -107,18 +107,18 @@ reactions:
 
 | 詞 | 只指 |
 | --- | --- |
-| 動作（`action`） | 其他插件註冊、玩家按下按鈕才執行的業務 |
+| 動作（`action`） | 其他插件註冊、玩家點擊或按下按鈕才執行的業務 |
 | 姿勢（`pose`） | 長期維持的樣子 |
 | 反應（`reactions`） | 觸發後的一次性表現 |
 | 動畫（`play`） | 反應播放的內容，如揮手、拍手 |
 
 規則：
 
-- 觸發 `on`：`near` 玩家走進 `look-radius` 的那一刻；`click` 點擊且未被取消；`success`、`refused` 按鈕動作的結果（第 6 節），玩家自行放棄時兩者都不觸發。
-- 每條反應至少有 `play` 或 `say` 一項。反應不能執行動作：扣款、發獎只能由玩家按按鈕開始。
+- 觸發 `on`：`near` 玩家走進 `look-radius` 的那一刻；`click` 點擊且未被取消；`success`、`refused` 動作的結果（第 6 節）：`done`、`partial` 為成功，其他代碼為未成功，回傳 `null` 時兩者都不觸發。
+- 每條反應至少有 `play` 或 `say` 一項。反應不能執行動作：扣款、發獎只能由玩家點擊開始。
 - `cooldown` 為秒數，每位玩家分開計算；離線即清除。
 - 姿勢所有人都看得到，沒有特定玩家，因此不能用 `require`。
-- 既有欄位不變：`greeting` 是選單內文，`reply` 是單一按鈕成功後的話，`look-at-player` 是持續的轉頭。反應不取代它們。
+- 既有欄位不變：`greeting` 是點擊時的台詞或選單內文，`reply` 是動作結果的台詞，`look-at-player` 是持續的轉頭。反應不取代它們。
 - 含未知欄位的姿勢或反應略過並警告一行，不影響整包；`on` 不認得時相同。含 `.` 的 `on`（如 `train.arrive`）保留給日後由插件觸發。
 - 與走動同時存在時，依序為：坐、睡等不能移動的姿勢成立時停在原地；有人靠近、開著選單或播放反應時暫停；其餘時間走動。姿勢 `sneak` 可以邊走邊維持。睡覺時不轉頭。
 
@@ -159,9 +159,10 @@ baker/
 | `scale` | 否 | `1.0` | 0.25–3.0 |
 | `name-visible` | 否 | `always` | `always`、`look`、`never` |
 | `look-at-player` | 否 | `true` | 有人靠近時轉頭 |
-| `greeting` | 否 | 空 | 選單內文，字串或清單；清單時隨機一則 |
+| `greeting` | 否 | 空 | 點擊時說的話；開選單時為視窗內文。字串或清單，清單時隨機一則 |
 | `use-text` | 否 | 語系檔預設 | 觸控裝置的互動按鈕文字 |
-| `buttons` | 否 | 空 | 最多 16 個；空的角色點擊時只說招呼語 |
+| `click` | 否 | 無 | 點一下就執行的動作；欄位同按鈕的 `action`、`args`、`require`、`permission`、`when`、`reply`。與 `buttons` 並存時整包不載入 |
+| `buttons` | 否 | 空 | 要玩家選擇時的選單，最多 16 個 |
 
 `buttons` 每項：
 
@@ -173,18 +174,18 @@ baker/
 | `args` | 否 | 字串對字串；鍵不可用 `npc.` 開頭 |
 | `buttons` | 三擇一 | 子選單，格式相同，最多三層 |
 | `require` | 否 | 條件清單，每項 `{id, args}`，全部成立才顯示 |
-| `reply` | 否 | 動作完成且成功後說的話 |
-| `text` | 三擇一 | 導覽文字，清單的每一項是一頁 |
+| `reply` | 否 | 結果的台詞：文字或清單只用於成功，對照表依結果代碼指定（第 6 節）；沒寫的用語系檔預設 |
+| `text` | 三擇一 | 導覽文字，按下後一次說完，清單的每一項是一則訊息 |
 | `permission` | 否 | 沒有此權限時隱藏 |
 | `when` | 否 | 時間規則（第 2.1 節），不符合時隱藏 |
 
-角色層級的未知欄位記警告後忽略。按鈕內的未知欄位、或 `require` 指到沒註冊的條件、給了條件不認得的參數，該按鈕隱藏：寧可不顯示，也不能在少了限制的情況下顯示。動作是否存在不在載入時判斷，因為提供動作的插件可能較晚啟用；開選單時才判斷。沒有可用按鈕時，招呼語以聊天訊息顯示，不開視窗。
+角色層級的未知欄位記警告後忽略。按鈕內的未知欄位、或 `require` 指到沒註冊的條件、給了條件不認得的參數，該按鈕隱藏：寧可不顯示，也不能在少了限制的情況下顯示。動作是否存在不在載入時判斷，因為提供動作的插件可能較晚啟用；開選單時才判斷。`click` 有上述問題時不執行，說 `closed` 或 `failed` 的台詞。
 
 ### 錯誤處理
 
 | 問題 | 結果 |
 | --- | --- |
-| 識別欄位、`name`、`buttons` 格式錯誤 | 整包不載入，保留舊版 |
+| 識別欄位、`name`、`click`、`buttons` 格式錯誤 | 整包不載入，保留舊版 |
 | `skin` 未填 | 使用內建造型，不警告 |
 | `skin` 檔案不存在、不是 PNG、尺寸不合 | 使用內建造型，警告一行 |
 | `entity` 不認得或不允許 | 使用 `player` 加內建造型，警告一行 |
@@ -200,18 +201,12 @@ format: 1
 name: §6麵包師傅
 skin: skin.png
 hand: minecraft:bread
-greeting:
-  - 剛出爐的麵包，要來一個嗎？
-buttons:
-  - label: 領取麵包
-    icon: textures/items/bread
-    action: rewards.claim
-    args: {activity: baker_bread}
-  - label: 逛逛商店
-    action: shop.open
-  - label: 怎麼領麵包？
-    text:
-      - 每天可以來領一次。背包滿了會先放在待領獎勵。
+click:
+  action: rewards.claim
+  args: {activity: baker_bread}
+  reply:
+    done: 剛出爐的，小心燙！這 {amount} 個麵包給你。
+    used: 今天的麵包已經給你囉，{next} 以後再來找我吧。
 ```
 
 ```yaml
@@ -299,14 +294,34 @@ greeting: 喵。
 
 ## 5. 點擊與選單
 
-1. 監聽 `PlayerInteractEntityEvent`，優先度 `LOW`、`ignoreCancelled = true`。目標是 NPC 就取消事件並開選單。
+### 互動方式的定義
+
+預設不開視窗，只有需要玩家選擇時才開。攻擊、右鍵與觸控按鈕走同一條流程。角色說的話一律是聊天訊息，只給點擊的玩家，帶角色名稱。
+
+| 角色包寫了 | 點一下 |
+| --- | --- |
+| 只有 `greeting` | 說一句，清單隨機 |
+| `click` | 直接執行動作，用台詞回覆結果 |
+| `buttons`，可用的有兩個以上 | 開選單，`greeting` 為視窗內文 |
+| `buttons`，可用的只有一個 | 直接執行該按鈕，不開視窗 |
+| `buttons`，沒有可用的 | 說 `greeting`；沒寫時說 `closed` 的預設台詞 |
+| `click` 與 `buttons` 都有 | 整包不載入 |
+
+按鈕的作用：`action` 執行並用台詞回覆；`text` 一次說完，每項一則訊息；`buttons` 進入下一層，同樣依上表判斷。
+
+動作本身要玩家填寫或確認時（商店、買票），可由提供的插件開視窗；tokaNPC 不另外加確認。
+
+### 流程
+
+1. 監聽 `PlayerInteractEntityEvent`，優先度 `LOW`、`ignoreCancelled = true`。目標是 NPC 就取消事件並依上表處理。
    - tokaProtect 隔離與 tokaTerrain 搬遷防護在 `LOWEST` 取消，會先擋下，隔離中的玩家開不了選單。
    - tokaLand 在 `NORMAL` 檢查領地互動權。先處理可讓所有玩家使用領地內的 NPC，也不會跳出無權限訊息。NPC 只能由管理員放置，不會繞過保護。
-2. 攻擊 NPC 時，`attack()` 改發一個 `PlayerInteractEntityEvent`，走同一條檢查與開選單流程。只處理 `ENTITY_ATTACK` 且攻擊者是玩家。
+2. 攻擊 NPC 時，`attack()` 改發一個 `PlayerInteractEntityEvent`，走同一條檢查與處理流程。只處理 `ENTITY_ATTACK` 且攻擊者是玩家。
 3. 同一玩家對 NPC 的點擊間隔至少 500 毫秒。
-4. 開選單時逐一檢查按鈕：權限、動作已註冊、必要參數齊全、`available` 為真。不符合就不顯示。
+4. 有 `buttons` 時逐一檢查按鈕：權限、動作已註冊、必要參數齊全、`available` 為真。不符合就不顯示。
 5. 玩家回覆時重新檢查：在線、同世界、距離 8 格內、NPC 仍存在、按鈕仍可用，才執行。
-6. 執行動作時捕捉例外與 `LinkageError`，對玩家顯示「目前無法使用」，後台同一原因只記一次。動作可能稍後才有結果，屆時玩家仍在線才說 `reply`。
+6. `click` 只檢查 `require`、`permission`、`when`，不看 `available`，由動作自己說明為何不能做。
+7. 執行動作時捕捉例外與 `LinkageError`，說 `failed` 的台詞，後台同一原因只記一次。動作可能稍後才有結果，屆時玩家仍在線才說台詞；結果出來前同一玩家再點不會重複執行，最多等 10 秒。
 
 選單以表單編號對應玩家的工作階段，離線、回覆或逾時 5 分鐘清除。
 
@@ -329,7 +344,7 @@ public static final int API_VERSION = 1;
 public static void registerAction(Plugin owner, String id, String name, String description,
         String[] required, String[] optional,
         BiPredicate<Player, Map<String, String>> available,
-        BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run);
+        BiFunction<Player, Map<String, String>, CompletionStage<Map<String, String>>> run);
 
 public static void unregisterAction(Plugin owner, String id);
 
@@ -348,12 +363,15 @@ public static List<String> actions();
 
   | 結果 | 意思 | tokaNPC |
   | --- | --- | --- |
-  | `true` | 事情辦成 | 說 `reply`，觸發 `success` |
-  | `false` | 沒辦成，提供者已告訴玩家原因 | 觸發 `refused` |
-  | `null` | 玩家自行放棄，例如關閉確認視窗 | 不處理 |
-  | 例外 | 故障 | 顯示「目前無法使用」，後台記一行 |
+  | 含 `result` 的 `Map` | 結果代碼與台詞的佔位符 | 說該代碼的台詞 |
+  | `null` | 不必說話，例如玩家關閉確認視窗 | 不處理 |
+  | 例外，或沒有 `result` | 故障 | 說 `failed` 的台詞，後台記一行 |
 
-  扣款與發獎要等實際結果，不可在開啟確認視窗時就完成。立即有結果的動作回傳 `CompletableFuture.completedFuture(true)`；只負責開視窗的動作，開啟即算辦成。一直沒有結果也沒有影響。重複按下由提供者防止。
+  代碼：`done` 成功、`used` 這一期已用過、`full` 放不下、`partial` 只給了一部分、`kept` 其他原因暫時發不出、`review` 需人工確認、`unmet` 條件未達成、`closed` 未開放、`failed` 失敗。提供者可自訂小寫代碼，角色包沒寫它的台詞時用 `failed` 的預設。
+
+  台詞先從角色包該代碼中隨機取一則，再依語系檔的順序取第一則；佔位符沒有內容的台詞略過。`{player}` 由 tokaNPC 提供；`next` 為 ISO 8601 時刻時，依 `timezone` 顯示成「今天／明天 00:00」或日期。`done` 沒有可用的台詞時不說話，因此只開視窗的動作不會多話。
+
+  扣款與發獎要等實際結果，不可在開啟確認視窗時就完成。立即有結果的動作回傳 `CompletableFuture.completedFuture(Map.of("result", "done"))`；只負責開視窗的動作，開啟即算成功。提供者不自行傳訊息，且仍要防止重複執行。
 - 只能在主執行緒呼叫，插件未啟用時丟出 `IllegalStateException`，與 tokaSigns 相同。
 - 傳給回呼的 `Map` 不可修改，另含 `npc.id`、`npc.pack`、`npc.world`、`npc.x`、`npc.y`、`npc.z`。
 - 提供者停用時，由 `PluginDisableEvent` 自動移除其動作。
@@ -361,9 +379,9 @@ public static List<String> actions();
 
 ```java
 Class<?> api = Class.forName("dev.toka.npc.Main", true, npc.getClass().getClassLoader());
-BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run = (player, args) -> {
+BiFunction<Player, Map<String, String>, CompletionStage<Map<String, String>>> run = (player, args) -> {
     openWindow(player);
-    return CompletableFuture.completedFuture(true);
+    return CompletableFuture.completedFuture(Map.of("result", "done"));
 };
 api.getMethod("registerAction", Plugin.class, String.class, String.class, String.class,
         String[].class, String[].class, BiPredicate.class, BiFunction.class)
@@ -388,7 +406,7 @@ api.getMethod("registerAction", Plugin.class, String.class, String.class, String
 
 | 插件 | 動作 | 參數 | 接到的現有程式 |
 | --- | --- | --- | --- |
-| tokaRewards | `rewards.claim` | `activity` | `Campaigns.claim(player, id)`，領取成立後才回報成功 |
+| tokaRewards | `rewards.claim` | `activity` | `Handout.give(player, id)`，不開視窗；先補發上次沒發完的，再領新的 |
 | | `rewards.activity` | `activity` | `Campaigns.activity(player, id, false)` |
 | | `rewards.menu` | | `Campaigns.home(player)` |
 | tokaShop | `shop.open` | | `Main.openWindow(player)`，需檢查 `tokashop.use` |
@@ -497,7 +515,7 @@ npcs:
 | 停止、停用、`/reload` | `onDisable` 關閉全部實體、清除選單與工作。之後類別已更換，舊實體無法再辨識，因此不可省略 |
 | 當機 | 實體從未存檔，重啟不會重複 |
 | 世界卸載或缺少 | 保留擺放，世界載入後恢復 |
-| 提供動作的插件缺席 | 按鈕隱藏；全部隱藏時只顯示招呼語 |
+| 提供動作的插件缺席 | 按鈕隱藏；全部隱藏時說招呼語或「現在沒有開放」；`click` 說 `failed` 的台詞 |
 | 角色包更新 | 重建使用該包的 NPC，位置不變 |
 | 地形或區塊搬移 | 擺放座標不會跟著變，需用 `/npc move` |
 
@@ -602,20 +620,20 @@ npcs:
 **A11. 點擊與選單 [Opus]**
 - 檔案：`ClickListener`、`MenuController`
 - 內容：第 5 節
-- 完成：測試按鈕過濾、導覽分頁、點擊間隔、過期回覆
+- 完成：測試第 5 節定義表的每一列、按鈕過濾、點擊間隔、過期回覆
 - 遊戲內：電腦與觸控裝置都能開啟；非成員在他人領地內可開；隔離中的玩家不能開；走遠後按按鈕無效；停用提供者後按鈕消失
 - 相依：A8、A10
 
 **A12. tokaRewards 動作**
-- 檔案：tokaRewards 的新 `NpcLink`、`Campaigns`（`activity`、`claim` 改為 package-private）、`Main`、`plugin.yml` 的 `softdepend`、語系檔、測試
+- 檔案：tokaRewards 的新 `NpcLink`、`Handout`、`Campaigns`、`Main`、`plugin.yml` 的 `softdepend`、語系檔、測試
 - 內容：`rewards.claim`、`rewards.activity`、`rewards.menu`；`available` 只檢查權限、活動存在與開放中，不查詢次數。活動的 `end` 留空表示無限期
-- 完成：既有測試通過；沒有 tokaNPC 時啟動無警告；不能領時顯示原因
+- 完成：既有測試通過；沒有 tokaNPC 時啟動無警告；各種結果都有代碼；背包滿、連點、重啟後不遺失也不重複
 - 相依：A10
 
 **A13. 麵包師傅範例包**
 - 檔案：`packs/baker/`（`npc.yml`、原創 `skin.png`）、`README.md` 的設定步驟、`tools/pack.ps1`（由 `build.ps1` 呼叫）產生 ZIP
 - 伺服器設定（由管理員在 `/reward admin` 建立）：獎勵包 `bread`（`minecraft:bread`，數量自訂）；活動 `baker_bread`，`period: daily`、`limit: 1`、結束時間留空（無限期）
-- 遊戲內：領取成功；當天第二次被拒；隔日可再領；背包滿時進待領獎勵；停用活動後按鈕消失
+- 遊戲內：點一下就領到，沒有視窗；當天第二次說出下次時間；隔日可再領；背包滿時清出空位再點可補領；停用活動後說休息中
 - 擺放：和治城主島西南角的麵包坊，座標確認後可由後台以 `/npc place baker baker-1 at …` 放置
 - 相依：A3、A11、A12
 
@@ -688,7 +706,7 @@ npcs:
 
 **C2. 車票資料與購買 [Opus]**
 - 檔案：tokaTrain 的新 `Tickets`、`NpcLink`、`config.yml`、語系檔、測試
-- 內容：`train.ticket` 顯示價格並確認後購買，扣款與存檔都完成才回報成功，取消回報 `null`；車票以玩家 UUID 記張數與到期時間，不做成物品，避免複製與遺失；以 tokaEconomy 的 `withdrawOnce` 扣款，存檔失敗時用 `refundWithdrawalOnce` 退款
+- 內容：`train.ticket` 顯示價格並確認後購買，扣款與存檔都完成才回報 `done`，取消回報 `null`；車票以玩家 UUID 記張數與到期時間，不做成物品，避免複製與遺失；以 tokaEconomy 的 `withdrawOnce` 扣款，存檔失敗時用 `refundWithdrawalOnce` 退款
 - 完成：測試涵蓋餘額不足、重複點擊、扣款後存檔失敗、重啟後仍在、到期
 - 相依：C1
 

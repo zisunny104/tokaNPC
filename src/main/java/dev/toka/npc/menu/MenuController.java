@@ -18,7 +18,6 @@ import dev.toka.npc.util.Texts;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,7 +25,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** The windows of the roles. Everything is checked again when the player answers, because the world went on meanwhile. */
+/** Decides what a click on a role does, and runs its windows. Everything is checked again when the player answers, because the world went on meanwhile. */
 public final class MenuController {
     static final long LIFETIME = 5 * 60_000L;
 
@@ -51,91 +50,74 @@ public final class MenuController {
     }
 
     private final ActionRegistry actions;
+    private final ActionRunner runner;
     private final Spawner spawner;
     private final Supplier<Settings> settings;
     private final Texts texts;
     private final Map<UUID, Session> sessions = new HashMap<>();
 
-    public MenuController(ActionRegistry actions, Spawner spawner, Supplier<Settings> settings, Texts texts) {
+    public MenuController(ActionRegistry actions, ActionRunner runner, Spawner spawner, Supplier<Settings> settings, Texts texts) {
         this.actions = actions;
+        this.runner = runner;
         this.spawner = spawner;
         this.settings = settings;
         this.texts = texts;
     }
 
-    void open(Player player, NpcEntity npc) {
+    /**
+     * What a click on a role does. A window opens only when there is something to choose: one action or a single usable button
+     * runs at once, and a role with neither says its greeting.
+     */
+    void click(Player player, NpcEntity npc) {
+        var pack = npc.role().pack();
+        if (pack.click() != null) runner.run(player, npc, pack.click());
+        else choose(player, npc, List.of());
+    }
+
+    /** The buttons below a path; an empty path is the first level. */
+    private void choose(Player player, NpcEntity npc, List<NpcPack.Button> path) {
         var role = npc.role();
-        if (usable(player, npc, role.pack().buttons()).isEmpty()) say(player, role.name(), role.pack().greeting());
-        else show(player, npc, List.of());
+        var buttons = level(player, npc, path);
+        if (buttons.size() > 1) show(player, npc, path, buttons);
+        else if (buttons.size() == 1) press(player, npc, below(path, buttons.getFirst()));
+        else if (!role.pack().greeting().isEmpty()) runner.say(player, role.name(), any(role.pack().greeting()));
+        else if (!role.pack().buttons().isEmpty()) runner.answer(player, role.name(), Map.of(), ActionRegistry.Result.CLOSED);
+    }
+
+    private List<NpcPack.Button> level(Player player, NpcEntity npc, List<NpcPack.Button> path) {
+        return usable(player, npc, path.isEmpty() ? npc.role().pack().buttons() : path.getLast().buttons());
+    }
+
+    private static List<NpcPack.Button> below(List<NpcPack.Button> path, NpcPack.Button button) {
+        var next = new ArrayList<>(path);
+        next.add(button);
+        return next;
     }
 
     private List<NpcPack.Button> usable(Player player, NpcEntity npc, List<NpcPack.Button> buttons) {
-        var about = about(npc);
+        var about = ActionRunner.about(npc);
         Instant now = Instant.now();
         return buttons.stream().filter(button -> actions.usable(button, player, about, now)).toList();
     }
 
-    /** The values every callback gets about the role. */
-    static Map<String, String> about(NpcEntity npc) {
-        Entity entity = npc.entity();
-        var out = new LinkedHashMap<String, String>();
-        out.put("npc.id", npc.role().id());
-        out.put("npc.pack", npc.role().pack().id());
-        out.put("npc.world", entity.getLevel().getFolderName());
-        out.put("npc.x", String.valueOf(entity.x));
-        out.put("npc.y", String.valueOf(entity.y));
-        out.put("npc.z", String.valueOf(entity.z));
-        return out;
-    }
-
-    /** The buttons below a path; an empty path is the first window. */
-    private void show(Player player, NpcEntity npc, List<NpcPack.Button> path) {
-        var role = npc.role();
+    private void show(Player player, NpcEntity npc, List<NpcPack.Button> path, List<NpcPack.Button> buttons) {
         var choices = new ArrayList<Choice>();
-        for (var button : usable(player, npc, path.isEmpty() ? role.pack().buttons() : path.getLast().buttons())) {
-            var next = new ArrayList<>(path);
-            next.add(button);
+        for (var button : buttons) {
+            var next = below(path, button);
             choices.add(new Choice(button.label(), button.icon(), next, now -> press(player, now, next)));
         }
-        if (!path.isEmpty()) choices.add(back(player, npc, path));
-        send(player, npc, path.isEmpty() ? any(role.pack().greeting()) : "", choices);
-    }
-
-    private Choice back(Player player, NpcEntity npc, List<NpcPack.Button> path) {
-        var parent = path.subList(0, path.size() - 1);
-        return new Choice(texts.text("menu.back"), "textures/ui/arrow_left", parent, now -> show(player, now, parent));
+        // Without another choice above, the way back would only lead here again.
+        var parent = path.isEmpty() ? path : path.subList(0, path.size() - 1);
+        if (!path.isEmpty() && level(player, npc, parent).size() > 1)
+            choices.add(new Choice(texts.text("menu.back"), "textures/ui/arrow_left", parent, now -> choose(player, now, parent)));
+        send(player, npc, path.isEmpty() ? any(npc.role().pack().greeting()) : "", choices);
     }
 
     private void press(Player player, NpcEntity npc, List<NpcPack.Button> path) {
         var button = path.getLast();
-        if (!button.buttons().isEmpty()) show(player, npc, path);
-        else if (!button.text().isEmpty()) read(player, npc, path, 0);
-        else {
-            String name = npc.role().name();
-            actions.run(button, player, about(npc), outcome -> ended(player, name, button, outcome));
-        }
-    }
-
-    /** May come long after the press: the player can be gone, and so can the role. */
-    private void ended(Player player, String name, NpcPack.Button button, ActionRegistry.Outcome outcome) {
-        if (!player.isOnline()) return;
-        switch (outcome) {
-            case DONE -> say(player, name, button.reply());
-            case FAILED -> player.sendMessage(texts.text("menu.unavailable"));
-            case REFUSED, DROPPED -> { } // the player knows why
-        }
-    }
-
-    /** One page of a guide text. */
-    private void read(Player player, NpcEntity npc, List<NpcPack.Button> path, int page) {
-        var pages = path.getLast().text();
-        var choices = new ArrayList<Choice>();
-        if (page + 1 < pages.size())
-            choices.add(new Choice(texts.text("menu.next", page + 2, pages.size()), "textures/ui/arrow_right", path, now -> read(player, now, path, page + 1)));
-        if (page > 0)
-            choices.add(new Choice(texts.text("menu.previous", page, pages.size()), "textures/ui/arrow_left", path, now -> read(player, now, path, page - 1)));
-        choices.add(back(player, npc, path));
-        send(player, npc, pages.get(page), choices);
+        if (!button.buttons().isEmpty()) choose(player, npc, path);
+        else if (button.text().isEmpty()) runner.run(player, npc, button);
+        else for (String line : button.text()) runner.say(player, npc.role().name(), line);
     }
 
     private void send(Player player, NpcEntity npc, String content, List<Choice> choices) {
@@ -145,11 +127,6 @@ public final class MenuController {
                     : new ElementButton(choice.label(), new ElementButtonImageData("path", choice.icon())));
         int form = player.showFormWindow(window);
         if (form >= 0) sessions.put(player.getUniqueId(), new Session(form, npc.role().id(), System.currentTimeMillis() + LIFETIME, List.copyOf(choices)));
-    }
-
-    private void say(Player player, String name, List<String> lines) {
-        String line = any(lines);
-        if (!line.isEmpty()) player.sendMessage(texts.text("menu.say", name, line));
     }
 
     private static String any(List<String> lines) {
@@ -185,7 +162,10 @@ public final class MenuController {
         return player.hasPermission(Permissions.USE);
     }
 
-    void forget(UUID player) { sessions.remove(player); }
+    void forget(UUID player) {
+        sessions.remove(player);
+        runner.forget(player);
+    }
 
     public void purge() {
         long now = System.currentTimeMillis();

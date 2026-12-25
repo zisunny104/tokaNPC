@@ -24,7 +24,7 @@ public final class ClickListener implements Listener {
     private final BiPredicate<Player, NpcEntity> announce;
     private final Map<UUID, Long> last = new HashMap<>();
 
-    /** @param announce tells other plugins about a click and returns whether the menu may open */
+    /** @param announce tells other plugins about a click and returns whether the role may answer it */
     public ClickListener(MenuController menus, BiPredicate<Player, NpcEntity> announce) {
         this.menus = menus;
         this.announce = announce;
@@ -48,7 +48,7 @@ public final class ClickListener implements Listener {
         event.setCancelled();
         Player player = event.getPlayer();
         if (player.isSpectator() || !player.hasPermission(Permissions.USE) || !counts(player.getUniqueId(), System.currentTimeMillis())) return;
-        if (announce.test(player, npc)) menus.open(player, npc);
+        if (announce.test(player, npc)) menus.click(player, npc);
     }
 
     /** /kill @e asks with this event and then closes the entity itself. */

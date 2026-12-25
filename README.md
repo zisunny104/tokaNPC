@@ -6,9 +6,9 @@
 
 | 部分 | 內容 | 位置 |
 | --- | --- | --- |
-| 角色包 | 外型、招呼語、按鈕 | `plugins/tokaNPC/npcs/<id>/npc.yml` |
+| 角色包 | 外型、台詞、點擊後做什麼 | `plugins/tokaNPC/npcs/<id>/npc.yml` |
 | 擺放 | 世界、座標、面向、出現時間 | `plugins/tokaNPC/npcs.yml`，用指令維護 |
-| 動作與條件 | 按鈕實際做的事 | 由其他插件註冊 |
+| 動作與條件 | 實際做的事 | 由其他插件註冊 |
 
 ## 指令
 
@@ -50,10 +50,7 @@ format: 1
 name: 站長貓
 entity: cat
 pose: sit
-greeting: 喵。
-buttons:
-  - label: 車站介紹
-    text: [第一頁, 第二頁]
+greeting: [喵。, 呼嚕呼嚕……]
 ```
 
 | 欄位 | 預設 | 說明 |
@@ -68,13 +65,56 @@ buttons:
 | `scale` | `1.0` | 0.25–3.0 |
 | `name-visible` | `always` | `always`、`look`、`never` |
 | `look-at-player` | `true` | 有人靠近時轉頭 |
-| `greeting` | 無 | 文字或清單，清單隨機取一則 |
+| `greeting` | 無 | 台詞，文字或清單，清單隨機取一則 |
 | `use-text` | 語系檔 | 觸控裝置的互動按鈕 |
-| `buttons` | 無 | 每層最多 16 個，最多三層 |
+| `click` | 無 | 點一下就執行的動作，不可與 `buttons` 同時使用 |
+| `buttons` | 無 | 要玩家選擇時的選單，每層最多 16 個，最多三層 |
 
 支援的生物：`cat`、`fox`、`wolf`、`ocelot`、`rabbit`、`chicken`、`cow`、`mooshroom`、`pig`、`sheep`、`goat`、`panda`、`polar_bear`、`horse`、`donkey`、`mule`、`llama`、`camel`、`armadillo`、`sniffer`、`turtle`、`frog`、`villager`、`wandering_trader`、`iron_golem`、`snow_golem`、`copper_golem`、`parrot`、`allay`、`bee`、`axolotl`。
 
 外型欄位無效時改用內建造型或預設值，後台提示一行；`/npc pack check` 可再次查看。
+
+### 點一下會發生什麼
+
+預設不開視窗。角色說的話一律是聊天訊息，只有點擊的玩家看得到，並帶角色名稱。攻擊、右鍵與觸控按鈕的效果相同。
+
+| 角色包寫了 | 點一下 |
+| --- | --- |
+| 只有 `greeting` | 說一句，清單隨機 |
+| `click` | 直接執行動作，用台詞回覆結果 |
+| `buttons`，可用的有兩個以上 | 開選單，`greeting` 顯示在視窗內 |
+| `buttons`，可用的只有一個 | 直接執行該按鈕，不開視窗 |
+| `buttons`，沒有可用的 | 說 `greeting`；沒寫時說「現在沒有開放」 |
+
+按鈕的內容是 `text` 時，一次說完，清單每項一則訊息；是 `buttons` 時，下一層也依上表判斷。動作本身可能開啟視窗，例如商店。
+
+### 直接執行
+
+```yaml
+click:
+  action: rewards.claim
+  args: {activity: baker_bread}
+  reply:
+    done: ['這 {amount} 個麵包給你。', '趁熱吃！']
+    used: 今天的已經給你囉，{next} 以後再來。
+```
+
+`click` 可用 `action`、`args`、`require`、`permission`、`when`、`reply`，意義與按鈕相同。`require`、`permission`、`when` 不符合時說 `closed` 的台詞。上一次還沒有結果時，再點不會重複執行。
+
+### 台詞
+
+`reply` 寫成文字或清單時，用於動作成功；寫成對照表時，依結果分別指定。沒寫的結果使用語系檔的預設。清單隨機取一則，佔位符沒有內容的台詞會略過。
+
+| 結果 | 意義 |
+| --- | --- |
+| `done` | 成功 |
+| `used` | 這一期已領過 |
+| `full`、`partial` | 背包放不下、只放得下一部分 |
+| `kept`、`review` | 暫時發不出、需管理員確認 |
+| `unmet`、`closed` | 條件未達成、未開放 |
+| `failed` | 其他失敗 |
+
+`{player}` 隨時可用，其他佔位符由動作提供；`{next}` 顯示為「明天 00:00」這類說法。`rewards.claim` 的佔位符見 tokaRewards 的 `docs/ACTIVITIES.md`。
 
 ### 按鈕
 
@@ -84,14 +124,14 @@ buttons:
 | --- | --- |
 | `label`、`icon` | 文字、客戶端材質路徑 |
 | `action`、`args` | 動作 ID 與參數 |
-| `text` | 說明文字，清單每項一頁 |
+| `text` | 說明文字，清單每項一則訊息 |
 | `buttons` | 子選單 |
 | `require` | 條件清單 `[{id: ..., args: {...}}]`，全部成立才顯示 |
 | `permission` | 需要的權限 |
 | `when` | 時間規則 |
-| `reply` | 動作完成且成功後說的話 |
+| `reply` | 動作結果的台詞 |
 
-不符合條件、動作或條件未註冊、條件的參數不正確，或含有看不懂的欄位時，按鈕不顯示。沒有可用按鈕時，角色只說招呼語。
+不符合條件、動作或條件未註冊、條件的參數不正確，或含有看不懂的欄位時，按鈕不顯示。
 
 ### 時間規則
 
@@ -125,21 +165,24 @@ when:
    | 領取週期 | 每日 |
    | 每人每期次數 | 1 |
 
-3. **角色包**：執行 `tools/pack.ps1` 產生 `output/baker-<版本>.zip`，放入 `plugins/tokaNPC/npcs/` 後執行 `/npc pack reload`。領取按鈕以 `activity` 參數指定活動：
+3. **角色包**：執行 `tools/pack.ps1` 產生 `output/baker-<版本>.zip`，放入 `plugins/tokaNPC/npcs/` 後執行 `/npc pack reload`。`click` 以 `activity` 參數指定活動，台詞也在這裡修改：
 
    ```yaml
-   action: rewards.claim
-   args: {activity: baker_bread}
+   click:
+     action: rewards.claim
+     args: {activity: baker_bread}
    ```
 
-4. **檢查**：`/npc pack check baker`，按鈕應全部正常。
+4. **檢查**：`/npc pack check baker`，點擊執行應為正常。
 5. **擺放**：站在位置上執行 `/npc place baker`，或指定座標（後台可用）：
 
    ```text
    /npc place baker baker-1 at <世界> <x> <y> <z> <面向>
    ```
 
-每日以 tokaRewards 的 `daily.timezone` 換日。換成其他獎勵或角色時，只需另建活動並修改 `activity`。
+玩家點一下就拿到麵包。背包滿時先留著，清出空位再點一下就會補發。
+
+每日以 tokaRewards 的 `daily.timezone` 換日，請與 tokaNPC 的 `timezone` 相同，「明天 00:00」才會正確。換成其他獎勵或角色時，只需另建活動並修改 `activity`。
 
 ## 給其他插件
 
@@ -155,7 +198,9 @@ when:
 
 回呼收到玩家與不可修改的參數表，另含 `npc.id`、`npc.pack`、`npc.world`、`npc.x`、`npc.y`、`npc.z`。`available` 與 `test` 需快速且不讀寫檔案。
 
-`run` 回傳 `CompletionStage<Boolean>`，在事情有結果時完成，可在任何執行緒：`true` 辦成，角色說 `reply`；`false` 沒辦成，且已告訴玩家原因；`null` 玩家自行放棄，例如關閉確認視窗。立即有結果時回傳 `CompletableFuture.completedFuture(true)`。扣款與發獎需等實際結果。
+`run` 回傳 `CompletionStage<Map<String, String>>`，在事情有結果時完成，可在任何執行緒。`result` 是結果代碼（見「台詞」，也可自訂小寫代碼），其餘的鍵是台詞的佔位符；`next` 可用 ISO 8601 時刻。動作不自行傳訊息，由角色說出。`null` 表示不必說話，例如玩家關閉確認視窗。立即有結果時回傳 `CompletableFuture.completedFuture(Map.of("result", "done"))`。扣款與發獎需等實際結果。
+
+`available` 只決定按鈕是否顯示；`click` 不檢查它，因此 `run` 要自行判斷並回報 `closed`。
 
 權限、餘額與冷卻由提供動作的插件檢查。插件停用時自動移除其動作；tokaNPC 可能較晚啟用，請監聽 `PluginEnableEvent` 補註冊。
 

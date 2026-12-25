@@ -76,7 +76,7 @@ public class NpcPackTest {
         var claim = pack.buttons().getFirst();
         assertEquals(Map.of("activity", "bread", "count", "2"), claim.args());
         assertEquals("quests.done", claim.require().getFirst().id());
-        assertEquals(List.of("Enjoy"), claim.reply());
+        assertEquals(Map.of("done", List.of("Enjoy")), claim.reply());
         assertTrue(claim.when().matches(Instant.parse("2026-12-25T07:00:00Z")));
         assertFalse(claim.when().matches(Instant.parse("2026-12-25T09:00:00Z")));
         assertNull(claim.hidden());
@@ -109,6 +109,20 @@ public class NpcPackTest {
         refused("err.pack.when", HEAD + "buttons: [{label: L, text: T, when: {days: [someday]}}]");
         refused("err.pack.depth", nested(4));
         assertEquals(1, parse(nested(3)).buttons().size());
+    }
+
+    @Test public void aClickIsAButtonWithoutAFace() {
+        var click = parse(HEAD + "click: {action: demo.run, args: {a: 1}, permission: demo.vip, reply: {done: Hi, sold-out: [No way, Gone]}}").click();
+        assertEquals("demo.run", click.action());
+        assertEquals("demo.vip", click.permission());
+        assertEquals(Map.of("done", List.of("Hi"), "sold-out", List.of("No way", "Gone")), click.reply());
+        assertNull(parse(HEAD).click());
+        assertNotNull(parse(HEAD + "click: {action: demo.run, limit: 3}").click().hidden());
+        refused("err.pack.button", HEAD + "click: demo.run");
+        for (String shown : List.of("label: L", "icon: i", "text: T", "buttons: []")) refused("err.pack.button", HEAD + "click: {action: demo.run, " + shown + "}");
+        refused("err.pack.kind", HEAD + "click: {reply: Hi}");
+        refused("err.pack.button", HEAD + "click: {action: demo.run, reply: {'Sold out': Gone}}");
+        refused("err.pack.click", HEAD + "click: {action: demo.run}\nbuttons: [{label: L, text: T}]");
     }
 
     @Test public void aButtonWithAnUnknownRestrictionStaysButHides() {
@@ -165,6 +179,7 @@ public class NpcPackTest {
                 assertTrue(folder + " " + notes, notes.isEmpty());
                 assertTrue(look.skin().isValid());
                 pack.buttons().forEach(button -> assertNull(button.hidden()));
+                if (pack.click() != null) assertNull(pack.click().hidden());
             }
         }
     }
