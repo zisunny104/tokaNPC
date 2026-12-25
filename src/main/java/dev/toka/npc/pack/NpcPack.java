@@ -1,5 +1,6 @@
 package dev.toka.npc.pack;
 
+import dev.toka.npc.look.Animations;
 import dev.toka.npc.look.Appearance;
 import dev.toka.npc.util.Note;
 import dev.toka.npc.util.Schedule;
@@ -22,13 +23,14 @@ import java.util.UUID;
  * @param click the one action a click runs; null when the role has buttons or only talks
  */
 public record NpcPack(Identity identity, String name, Appearance appearance, NameMode nameMode, boolean looksAtPlayer,
-                      List<String> greeting, String useText, Button click, List<Button> buttons, List<Note> notes) {
+                      List<String> greeting, String useText, Button click, List<Button> buttons, List<Reaction> reactions, List<Note> notes) {
     static final String FILE = "npc.yml";
     /** The form of the IDs of actions and conditions. */
     public static final String CALL_ID = "[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]{1,31}";
     static final int FORMAT = 1, MAX_BUTTONS = 16, MAX_DEPTH = 3;
     private static final Set<String> FIELDS = Set.of("id", "uuid", "version", "format", "name", "entity", "skin", "arms", "hand",
-            "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "click", "buttons");
+            "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "click", "buttons", "reactions");
+    private static final Set<String> REACTION_FIELDS = Set.of("on", "play", "say", "cooldown", "when");
     private static final Set<String> BUTTON_FIELDS = Set.of("label", "icon", "action", "args", "buttons", "require", "reply", "text", "permission", "when");
 
     public enum NameMode { ALWAYS, LOOK, NEVER }
@@ -60,6 +62,15 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
      */
     public record Button(String label, String icon, String action, Map<String, String> args, List<Button> buttons, List<String> text,
                          List<Require> require, Map<String, List<String>> reply, String permission, Schedule when, Note hidden) {}
+
+    /**
+     * Something the role does on its own, to the player who caused it.
+     *
+     * @param on       near (a player walks up) or click
+     * @param play     wave, swing or empty
+     * @param cooldown seconds before the same player causes it again
+     */
+    public record Reaction(String on, String play, List<String> say, int cooldown, Schedule when) {}
 
     public String id() { return identity.id(); }
 
@@ -105,8 +116,45 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
         Button click = data.get("click") == null ? null : click(data.get("click"), name, zone);
         var buttons = buttons(data.get("buttons"), "", 1, zone);
         if (click != null && !buttons.isEmpty()) throw new Note.Refused("err.pack.click");
+        var reactions = reactions(data.get("reactions"), appearance.entity().equals("player"), zone, notes);
         return new NpcPack(identity, name, appearance, mode, read.bool("look-at-player", true), lines(data.get("greeting"), "greeting"),
-                read.text("use-text", ""), click, buttons, List.copyOf(notes));
+                read.text("use-text", ""), click, buttons, reactions, List.copyOf(notes));
+    }
+
+    /** A reaction that cannot be read is left out with a note; it is decoration and never refuses the pack. */
+    private static List<Reaction> reactions(Object value, boolean human, ZoneId zone, List<Note> notes) {
+        if (value == null) return List.of();
+        if (!(value instanceof List<?> rows)) {
+            notes.add(new Note("warn.option", "reactions", value));
+            return List.of();
+        }
+        var out = new ArrayList<Reaction>();
+        for (int i = 0; i < rows.size(); i++) {
+            Reaction read = rows.get(i) instanceof Map<?, ?> row ? reaction(row, human, zone) : null;
+            if (read == null) notes.add(new Note("warn.reaction", i + 1));
+            else out.add(read);
+        }
+        return List.copyOf(out);
+    }
+
+    private static Reaction reaction(Map<?, ?> row, boolean human, ZoneId zone) {
+        // YAML reads a bare "on" key as true.
+        Object on = row.containsKey("on") ? row.get("on") : row.get(Boolean.TRUE);
+        for (Object key : row.keySet())
+            if (!Boolean.TRUE.equals(key) && !REACTION_FIELDS.contains(String.valueOf(key))) return null;
+        String play = row.get("play") == null ? "" : String.valueOf(row.get("play"));
+        // Only a player model can move its arms.
+        if (!("near".equals(on) || "click".equals(on)) || !play.isEmpty() && (!human || !Animations.has(play))) return null;
+        Object wait = row.get("cooldown") == null ? 0 : row.get("cooldown");
+        if (!(wait instanceof Integer cooldown) || cooldown < 0) return null;
+        if (row.get("when") instanceof Map<?, ?> rule && !rule.keySet().stream().allMatch(key -> Schedule.FIELDS.contains(String.valueOf(key)))) return null;
+        try {
+            List<String> say = lines(row.get("say"), "say");
+            if (play.isEmpty() && say.isEmpty()) return null;
+            return new Reaction((String) on, play, say, cooldown, Schedule.parse(row.get("when"), zone));
+        } catch (IllegalArgumentException wrong) {
+            return null;
+        }
     }
 
     /** Appearance options: a wrong value leaves a note and the default. */

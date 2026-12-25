@@ -1,0 +1,18 @@
+id: cat
+uuid: 7c1e9a52-3d84-4f0b-a6c9-5b2e8d41f7a3
+version: 1.0.0
+format: 1
+name: §6店貓 §7- §e吐司
+entity: cat
+pose: sit
+use-text: 摸摸
+greeting:
+  - 喵～
+  - 呼嚕呼嚕……
+  - 喵。（麥麥今天又偷吃剛出爐的麵包了）
+  - 喵喵！（麵團發太大，麥麥嚇到跳起來）
+  - 喵……（麥麥說少放糖，結果手一抖）
+reactions:
+  - on: near
+    say: 喵？
+    cooldown: 120

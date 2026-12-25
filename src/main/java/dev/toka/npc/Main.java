@@ -20,6 +20,7 @@ import dev.toka.npc.pack.PackInstaller;
 import dev.toka.npc.pack.PackRegistry;
 import dev.toka.npc.place.Gaze;
 import dev.toka.npc.place.PlacementStore;
+import dev.toka.npc.place.Reactor;
 import dev.toka.npc.place.Spawner;
 import dev.toka.npc.util.Note;
 import dev.toka.npc.util.Permissions;
@@ -50,6 +51,7 @@ public final class Main extends PluginBase implements Listener {
     private Spawner spawner;
     private MenuController menus;
     private NpcCommand command;
+    private Reactor reactor;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -62,11 +64,12 @@ public final class Main extends PluginBase implements Listener {
         spawner = new Spawner(this, packs, placements, texts, this::warn);
         var runner = new ActionRunner(registry, () -> settings, texts, Clock.systemUTC());
         menus = new MenuController(registry, runner, spawner, () -> settings, texts);
+        reactor = new Reactor(spawner, () -> settings, texts, Clock.systemUTC());
         instance = this;
         readPacks();
         readPlacements();
         var plugins = getServer().getPluginManager();
-        for (Listener listener : List.of(this, spawner, new ClickListener(menus, this::announce))) plugins.registerEvents(listener, this);
+        for (Listener listener : List.of(this, spawner, reactor, new ClickListener(menus, this::announce))) plugins.registerEvents(listener, this);
         command = new NpcCommand(getServer(), texts, () -> settings, packs, placements, spawner, registry, new NpcCommand.Reloader() {
             @Override public void packs() { readPacks(); }
 
@@ -84,6 +87,7 @@ public final class Main extends PluginBase implements Listener {
             menus.purge();
         }, 100, 100);
         scheduler.scheduleDelayedRepeatingTask(this, new Gaze(spawner, placements, () -> settings)::turn, 5, 5);
+        scheduler.scheduleDelayedRepeatingTask(this, reactor::look, 10, 5);
     }
 
     /** The classes are replaced on a reload, after which an old entity is no longer known as a role: all must go now. */
@@ -160,7 +164,9 @@ public final class Main extends PluginBase implements Listener {
         }
         var click = new NpcClickEvent(player, npc.role().id(), npc.role().pack().id(), npc.entity());
         getServer().getPluginManager().callEvent(click);
-        return !click.isCancelled();
+        if (click.isCancelled()) return false;
+        reactor.react(player, npc, "click");
+        return true;
     }
 
     @EventHandler public void onPluginDisable(PluginDisableEvent event) { registry.drop(event.getPlugin()); }

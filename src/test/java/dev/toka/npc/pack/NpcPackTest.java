@@ -177,7 +177,7 @@ public class NpcPackTest {
                 var notes = new java.util.ArrayList<>(pack.notes());
                 var look = LookResolver.resolve(pack.appearance(), folder, id -> org.mockito.Mockito.mock(cn.nukkit.item.Item.class), notes::add);
                 assertTrue(folder + " " + notes, notes.isEmpty());
-                assertTrue(look.skin().isValid());
+                if (look.species() == null) assertTrue(look.skin().isValid());
                 pack.buttons().forEach(button -> assertNull(button.hidden()));
                 if (pack.click() != null) assertNull(pack.click().hidden());
             }

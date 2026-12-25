@@ -154,6 +154,7 @@ hidden:
   field: 'unknown field ${0}, the button is not shown'
 
 warn:
+  reaction: 'reaction ${0} skipped: unknown field or value'
   unknownField: 'unknown field ${0} ignored'
   option: '${0}: ${1} cannot be used, using the default'
   notUsed: 'this appearance does not use ${0}, ignored'
