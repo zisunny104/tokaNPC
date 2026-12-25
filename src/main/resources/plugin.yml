@@ -1,6 +1,6 @@
 name: tokaNPC
 main: dev.toka.npc.Main
-version: "0.1.2"
+version: "0.2.0"
 api: ["1.0.0"]
 author: zisunny104
 load: POSTWORLD
@@ -9,5 +9,5 @@ permissions:
     description: 點擊角色、查看說明
     default: true
   tokaNPC.admin:
-    description: 放置與管理角色
+    description: 放置、編輯與管理角色（指令與編輯視窗）
     default: op

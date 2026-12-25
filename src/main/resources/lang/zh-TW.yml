@@ -6,6 +6,7 @@ cmd:
   intro:
     - '§b點擊角色可查看說明或辦理業務。'
     - '§7/npc help 查看指令說明'
+  introAdmin: '§7管理：/npc edit 開啟編輯視窗，或潛行點角色'
 
 # 每行「對象|內容」：all 所有人，admin 只給管理員。
 help:
@@ -13,6 +14,7 @@ help:
   page: '§7第 ${0}/${1} 頁 · /npc ${2} <頁碼>'
   lines:
     - 'all|§e/npc help [頁碼] §7- 指令說明'
+    - 'admin|§e/npc edit [編號] §7- 編輯視窗，潛行點角色也能開'
     - 'admin|§e/npc list [頁碼] §7- 擺放清單'
     - 'admin|§e/npc info <編號> §7- 位置、狀態與按鈕'
     - 'admin|§e/npc place <角色包> [編號] §7- 放在腳下，面向自己的方向'
@@ -68,6 +70,7 @@ time:
 # ${0}＝編號、${1}＝位置、${2}＝角色包
 msg:
   placed: '§b已放置 §a${0}§b（${2}）於 §a${1}'
+  placedHint: '§7潛行點角色，或輸入 /npc edit ${0} 可以調整。'
   moved: '§b已將 §a${0} §b移到 §a${1}'
   turned: '§b已轉向：§a${0}'
   shown: '§b已顯示：§a${0}'
@@ -80,6 +83,31 @@ msg:
   reloaded: '§b設定、角色包與擺放資料已重新讀取。'
   reloadedPartly: '§e擺放資料讀取失敗，沿用原本內容；原因見後台。其餘已重新讀取。'
   status: '§b角色包 §a${0}§b，擺放 §a${1}§b/${2}，目前出現 §a${3}§b，動作 §a${4}§b，條件 §a${5}'
+
+edit:
+  title: 角色管理
+  hint: 選擇要調整的角色。潛行點角色可以直接開它。
+  add: 在腳下放置角色
+  row: '${0}（${1}）'
+  where: '位置：${0} ${1} ${2} ${3}'
+  move: 移到我這裡
+  face: 轉向我
+  show: 顯示
+  hide: 隱藏
+  name: 改名稱
+  time: 出現期間
+  pack: 換角色包
+  check: 檢查狀態
+  tp: 傳送過去
+  remove: 移除
+  back: 返回
+  packLabel: 角色包
+  idLabel: 編號（小寫英文、數字、-；留空自動）
+  nameLabel: 名稱（留空用角色包的名稱）
+  fromLabel: 開始（留空不限）
+  untilLabel: 結束，不含（留空不限）
+  removeAsk: '要移除 ${0} 嗎？移除後不能復原。'
+  noPacks: '§e目前沒有角色包。放入 plugins/tokaNPC/npcs/ 後執行 /npc pack reload。'
 
 list:
   title: '§6擺放清單 §7（共 ${0} 個）'

@@ -3,6 +3,7 @@
 
 cmd:
   description: Guide and administration of roles
+  introAdmin: '§7Manage: /npc edit opens the editor, or sneak and click a role'
   intro:
     - '§bClick a role to read its guide or use its services.'
     - '§7/npc help shows the commands'
@@ -13,6 +14,7 @@ help:
   page: '§7Page ${0}/${1} · /npc ${2} <page>'
   lines:
     - 'all|§e/npc help [page] §7- Commands'
+    - 'admin|§e/npc edit [id] §7- Editor window; also sneak and click a role'
     - 'admin|§e/npc list [page] §7- Placements'
     - 'admin|§e/npc info <id> §7- Position, state and buttons'
     - 'admin|§e/npc place <pack> [id] §7- Place at your feet, facing your way'
@@ -68,6 +70,7 @@ time:
 # ${0} = ID, ${1} = position, ${2} = pack
 msg:
   placed: '§bPlaced §a${0}§b (${2}) at §a${1}'
+  placedHint: '§7Sneak and click the role, or use /npc edit ${0}, to adjust it.'
   moved: '§bMoved §a${0} §bto §a${1}'
   turned: '§bTurned: §a${0}'
   shown: '§bShown: §a${0}'
@@ -80,6 +83,31 @@ msg:
   reloaded: '§bSettings, packs and placements were read again.'
   reloadedPartly: '§eThe placements could not be read and stay as they were; see the console. The rest was read again.'
   status: '§bPacks §a${0}§b, placements §a${1}§b/${2}, present §a${3}§b, actions §a${4}§b, conditions §a${5}'
+
+edit:
+  title: Roles
+  hint: Pick a role to adjust. Sneak and click a role to open it directly.
+  add: Place a role here
+  row: '${0} (${1})'
+  where: 'At: ${0} ${1} ${2} ${3}'
+  move: Move here
+  face: Face me
+  show: Show
+  hide: Hide
+  name: Rename
+  time: Period
+  pack: Change pack
+  check: Check status
+  tp: Teleport there
+  remove: Remove
+  back: Back
+  packLabel: Pack
+  idLabel: ID (lower case, digits, -; empty for automatic)
+  nameLabel: Name (empty for the name of the pack)
+  fromLabel: From (empty for no limit)
+  untilLabel: Until, excluded (empty for no limit)
+  removeAsk: 'Remove ${0}? This cannot be undone.'
+  noPacks: '§eThere are no packs. Put them into plugins/tokaNPC/npcs/ and run /npc pack reload.'
 
 list:
   title: '§6Placements §7(${0})'

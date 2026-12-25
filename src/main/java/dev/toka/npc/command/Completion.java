@@ -31,6 +31,9 @@ final class Completion {
         out.put("basic", form(word("action", "TokaNpcBasic", "actions", "reload", "status")));
         out.put("list", form(word("action", "TokaNpcList", "list"), page));
         out.put("one", form(word("action", "TokaNpcOne", "info", "show", "hide", "tp"), id));
+        var anyId = named("id", "TokaNpcId", ids);
+        anyId.optional = true;
+        out.put("edit", form(word("action", "TokaNpcEdit", "edit"), anyId));
         var place = word("action", "TokaNpcPlace", "place");
         out.put("place", form(place, pack, CommandParameter.newType("newId", true, CommandParamType.STRING)));
         out.put("placeAt", form(new CommandParameter[]{place, pack}, at));

@@ -41,6 +41,7 @@ public final class NpcCommand extends Command {
     private final Spawner spawner;
     private final ActionRegistry actions;
     private final Reloader reloader;
+    private final Editor editor;
     private List<List<String>> offered;
 
     /** A place in a world, and a direction when one was given. */
@@ -66,8 +67,12 @@ public final class NpcCommand extends Command {
         this.spawner = spawner;
         this.actions = actions;
         this.reloader = reloader;
+        this.editor = new Editor(this, texts, packs, placements);
         setPermission(Permissions.USE + ";" + Permissions.ADMIN);
     }
+
+    /** The windows of administrators; the plugin registers its events. */
+    public Editor editor() { return editor; }
 
     /** Offers the packs, placements and worlds of now; sent to the players only when they changed. */
     public void refresh() {
@@ -102,6 +107,7 @@ public final class NpcCommand extends Command {
         String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (action.isEmpty()) {
             texts.lines("cmd.intro").forEach(sender::sendMessage);
+            if (admin) sender.sendMessage(texts.text("cmd.introAdmin"));
             return;
         }
         if (action.equals("help")) {
@@ -113,6 +119,10 @@ public final class NpcCommand extends Command {
             case "list" -> list(sender, args);
             case "info" -> info(sender, placement(args));
             case "place" -> place(sender, args);
+            case "edit" -> {
+                if (args.length > 1) editor.edit(player(sender), placement(args).id());
+                else editor.list(player(sender));
+            }
             case "move" -> move(sender, args);
             case "turn" -> {
                 var one = placement(args);
@@ -234,6 +244,7 @@ public final class NpcCommand extends Command {
         Spot spot = spot(sender, args, named ? 3 : 2);
         save(sender, new Placement(id, pack.id(), pack.identity().uuid(), spot.world(), spot.x(), spot.y(), spot.z(), spot.yaw() == null ? 0 : spot.yaw(),
                 false, "", Schedule.ALWAYS, Map.of(), Map.of()), "msg.placed");
+        if (sender instanceof Player) sender.sendMessage(texts.text("msg.placedHint", id));
     }
 
     /** Moving to one's feet keeps the direction; there is turn for that. */

@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import static org.junit.Assert.*;
 
 public class LangFileTest {
-    private static final Pattern KEY = Pattern.compile("\"((?:cmd|help|menu|msg|list|state|info|pack|actions|check|hidden|warn|err|log|reply|time)\\.[A-Za-z.]+)\"");
+    private static final Pattern KEY = Pattern.compile("\"((?:cmd|help|menu|msg|edit|list|state|info|pack|actions|check|hidden|warn|err|log|reply|time)\\.[A-Za-z.]+)\"");
 
     private static Map<String, String> texts(String language) throws IOException {
         var out = new TreeMap<String, String>();

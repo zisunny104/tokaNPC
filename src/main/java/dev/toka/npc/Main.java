@@ -22,6 +22,7 @@ import dev.toka.npc.place.Gaze;
 import dev.toka.npc.place.PlacementStore;
 import dev.toka.npc.place.Spawner;
 import dev.toka.npc.util.Note;
+import dev.toka.npc.util.Permissions;
 import dev.toka.npc.util.Settings;
 import dev.toka.npc.util.Texts;
 
@@ -71,6 +72,7 @@ public final class Main extends PluginBase implements Listener {
 
             @Override public boolean all() { return reloadAll(); }
         });
+        plugins.registerEvents(command.editor(), this);
         var commands = getServer().getCommandMap();
         commands.register("tokaNPC", command);
         if (commands.getCommand("npc") != command) warn(new Note("log.commandTaken"));
@@ -151,6 +153,11 @@ public final class Main extends PluginBase implements Listener {
     }
 
     private boolean announce(Player player, NpcEntity npc) {
+        // A sneaking administrator edits the role instead of talking to it.
+        if (player.isSneaking() && player.hasPermission(Permissions.ADMIN)) {
+            command.editor().edit(player, npc.role().id());
+            return false;
+        }
         var click = new NpcClickEvent(player, npc.role().id(), npc.role().pack().id(), npc.entity());
         getServer().getPluginManager().callEvent(click);
         return !click.isCancelled();

@@ -1,6 +1,6 @@
 # tokaNPC
 
-可點擊的角色插件：導覽、領獎勵、辦業務。外型可以是玩家造型或原版生物，不需要資源包。指令是 `/npc`。
+可點擊的角色插件：導覽、領獎勵、辦業務。外型可以是玩家造型或原版生物，不需要資源包。指令是 `/npc`。第一次使用請看[教學](docs/TUTORIAL.md)。
 
 角色由三個部分組成，互不寫死：
 
@@ -15,6 +15,7 @@
 | 指令 | 說明 |
 | --- | --- |
 | `/npc`、`/npc help [頁碼]` | 簡介、說明 |
+| `/npc edit [編號]` | 編輯視窗；潛行點角色也能開 |
 | `/npc list [頁碼]`、`info <編號>` | 擺放清單、位置、狀態與按鈕問題 |
 | `/npc place <角色包> [編號]` | 放在腳下，面向自己的方向 |
 | `/npc place <角色包> [編號] at <世界> <x> <y> <z> [面向]` | 放在指定位置，後台可用 |
@@ -36,7 +37,7 @@
 | 權限 | 預設 | 用途 |
 | --- | --- | --- |
 | `tokaNPC.use` | 所有人 | 點擊角色、`/npc`、`/npc help` |
-| `tokaNPC.admin` | OP | 其他全部 |
+| `tokaNPC.admin` | OP | 其他全部，含編輯視窗與潛行點角色 |
 
 ## 角色包
 
@@ -148,41 +149,9 @@ when:
 
 擺放的星期與時段需在 `npcs.yml` 填寫後執行 `/npc reload`。
 
-## 範例：每天領一次的麵包師傅
+## 教學與範例
 
-需要 tokaRewards。獎勵的內容與次數在 tokaRewards 設定，角色只負責呼叫。
-
-1. **獎勵包**：手持麵包，執行 `/reward packitem bread 1` 並確認，建立 ID 為 `bread` 的獎勵包。固定數量可直接改指令的數字；要每次隨機 3–6 個，建好後在 `/reward admin` 的「修改數量」填 `3-6`。
-2. **活動**：`/reward admin` → 建立活動：
-
-   | 欄位 | 值 |
-   | --- | --- |
-   | 活動 ID | `baker_bread` |
-   | 獎勵包 | `bread` |
-   | 開放活動 | 開 |
-   | 開始時間 | 現在或更早 |
-   | 結束時間 | 清空，表示無限期 |
-   | 領取週期 | 每日 |
-   | 每人每期次數 | 1 |
-
-3. **角色包**：執行 `tools/pack.ps1` 產生 `output/baker-<版本>.zip`，放入 `plugins/tokaNPC/npcs/` 後執行 `/npc pack reload`。`click` 以 `activity` 參數指定活動，台詞也在這裡修改：
-
-   ```yaml
-   click:
-     action: rewards.claim
-     args: {activity: baker_bread}
-   ```
-
-4. **檢查**：`/npc pack check baker`，點擊執行應為正常。
-5. **擺放**：站在位置上執行 `/npc place baker`，或指定座標（後台可用）：
-
-   ```text
-   /npc place baker baker-1 at <世界> <x> <y> <z> <面向>
-   ```
-
-玩家點一下就拿到麵包。背包滿時先留著，清出空位再點一下就會補發。
-
-每日以 tokaRewards 的 `daily.timezone` 換日，角色依 tokaNPC 的 `timezone` 說出那個時刻。兩者不同時，說的時刻仍正確，只是不會是 00:00。換成其他獎勵或角色時，只需另建活動並修改 `activity`。
+[docs/TUTORIAL.md](docs/TUTORIAL.md)：第一個角色、各項功能、進階條件與組合範例（每日麵包師傅、節慶角色、服務台、輪班）。
 
 ## 給其他插件
 
