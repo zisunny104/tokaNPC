@@ -101,7 +101,7 @@ public final class Main extends PluginBase implements Listener {
         readPacks();
         readPlacements();
         var plugins = getServer().getPluginManager();
-        for (Listener listener : List.of(this, spawner, reactor, new ClickListener(menus, this::announce))) plugins.registerEvents(listener, this);
+        for (Listener listener : List.of(this, spawner, reactor, new ClickListener(menus, this::announce, (player, npc) -> reactor.react(player, npc, "click")))) plugins.registerEvents(listener, this);
         command = new NpcCommand(getServer(), texts, () -> settings, packs, placements, spawner, registry, owned, new NpcCommand.Reloader() {
             @Override public List<Note> packs() { return readPacks(); }
 
@@ -218,9 +218,7 @@ public final class Main extends PluginBase implements Listener {
         }
         var click = new NpcClickEvent(player, npc.role().id(), npc.role().pack().id(), npc.entity());
         getServer().getPluginManager().callEvent(click);
-        if (click.isCancelled()) return false;
-        reactor.react(player, npc, "click");
-        return true;
+        return !click.isCancelled();
     }
 
     @EventHandler public void onPluginDisable(PluginDisableEvent event) {
@@ -309,16 +307,17 @@ public final class Main extends PluginBase implements Listener {
         return id;
     }
 
-    /** Moves a role at once, keeping the rest; false when there is none under this key. */
+    /**
+     * Moves a role at once, keeping the rest. One that rides stays in its seat, and the place counts when it appears again;
+     * where the chunk is not loaded the role goes, and appears there once it is.
+     *
+     * @return false when there is none under this key
+     */
     public static boolean moveRole(Plugin owner, String key, Location to) {
         Main main = running();
         String id = Owned.id(owner, key);
         if (!main.owned.move(id, to)) return false;
-        NpcEntity npc = main.spawner.live(id);
-        if (npc != null && npc.entity().getLevel() == to.getLevel()) {
-            npc.entity().setPositionAndRotation(to, to.yaw, 0);
-            npc.entity().updateMovement();
-        } else main.spawner.refresh(id);
+        main.spawner.move(id, to);
         return true;
     }
 

@@ -67,20 +67,26 @@ public final class MenuController {
     /**
      * What a click on a role does. A window opens only when there is something to choose: one action or a single usable button
      * runs at once, and a role with neither says its greeting.
+     *
+     * @param greeted whether the role has said something to this click already, which then stands for the greeting
      */
-    void click(Player player, NpcEntity npc) {
+    void click(Player player, NpcEntity npc, boolean greeted) {
         var pack = npc.role().pack();
         if (pack.click() != null) runner.run(player, npc, pack.click());
-        else choose(player, npc, List.of());
+        else choose(player, npc, List.of(), greeted);
     }
 
     /** The buttons below a path; an empty path is the first level. */
-    private void choose(Player player, NpcEntity npc, List<NpcPack.Button> path) {
+    private void choose(Player player, NpcEntity npc, List<NpcPack.Button> path) { choose(player, npc, path, false); }
+
+    private void choose(Player player, NpcEntity npc, List<NpcPack.Button> path, boolean greeted) {
         var role = npc.role();
         var buttons = level(player, npc, path);
         if (buttons.size() > 1) show(player, npc, path, buttons);
         else if (buttons.size() == 1) press(player, npc, below(path, buttons.getFirst()));
-        else if (!role.pack().greeting().isEmpty()) runner.say(player, role.name(), any(role.pack().greeting()));
+        else if (!role.pack().greeting().isEmpty()) {
+            if (!greeted) runner.say(player, role.name(), any(role.pack().greeting()));
+        }
         else if (!role.pack().buttons().isEmpty()) runner.answer(player, role.name(), Map.of(), ActionRegistry.Result.CLOSED);
     }
 

@@ -50,6 +50,11 @@ public record Placement(String id, String pack, UUID packUuid, String world, dou
     /** The points of its patrol, as npcs.yml keeps them. */
     public List<?> path() { return extra.get("path") instanceof List<?> points ? points : List.of(); }
 
+    /** The points of its patrol that can be read: x, y, z and seconds to wait. */
+    public List<double[]> stops() {
+        return Route.read(path()).stream().map(point -> new double[]{point.x(), point.y(), point.z(), point.pause()}).toList();
+    }
+
     /**
      * A copy with one more point, or without the last one, or with none.
      *

@@ -24,6 +24,7 @@ public class RouteTest {
         var one = PlacementStoreTest.one("baker-1").routed(new double[]{121.5, 64, -33.5, 3}, false);
         var moved = one.at("Chuklok", one.x() + 10.25, one.y() + 1, one.z(), 0);
         assertEquals(List.of(new Route.Point(131.75, 65, -33.5, 3)), Route.read(moved.path()));
+        assertArrayEquals(new double[]{131.75, 65, -33.5, 3}, moved.stops().getFirst(), 0);
         assertEquals(one.path(), one.at(one.world(), one.x(), one.y(), one.z(), 45).path());
         assertTrue(one.at("other", 0, 64, 0, 0).path().isEmpty());
         assertFalse(one.at("other", 0, 64, 0, 0).extra().containsKey("path"));

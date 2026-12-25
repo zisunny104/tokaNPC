@@ -21,11 +21,15 @@ import java.util.function.BiPredicate;
 public final class ClickListener implements Listener {
     static final long GAP = 500;
     private final MenuController menus;
-    private final BiPredicate<Player, NpcEntity> announce;
+    private final BiPredicate<Player, NpcEntity> announce, react;
     private final Map<UUID, Long> last = new HashMap<>();
 
-    /** @param announce tells other plugins about a click and returns whether the role may answer it */
-    public ClickListener(MenuController menus, BiPredicate<Player, NpcEntity> announce) {
+    /**
+     * @param announce tells other plugins about a click and returns whether the role may answer it
+     * @param react    plays the reaction to a click and returns whether the role said something
+     */
+    public ClickListener(MenuController menus, BiPredicate<Player, NpcEntity> announce, BiPredicate<Player, NpcEntity> react) {
+        this.react = react;
         this.menus = menus;
         this.announce = announce;
     }
@@ -48,7 +52,7 @@ public final class ClickListener implements Listener {
         event.setCancelled();
         Player player = event.getPlayer();
         if (player.isSpectator() || !player.hasPermission(Permissions.USE) || !counts(player.getUniqueId(), System.currentTimeMillis())) return;
-        if (announce.test(player, npc)) menus.click(player, npc);
+        if (announce.test(player, npc)) menus.click(player, npc, react.test(player, npc));
     }
 
     /** /kill @e asks with this event and then closes the entity itself. */

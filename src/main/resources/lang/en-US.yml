@@ -20,12 +20,13 @@ help:
     - 'admin|§e/npc place <pack> [id] §7- Place at your feet, facing your way'
     - 'admin|§e/npc place <pack> [id] at <world> <x> <y> <z> [yaw] §7- Place at a position'
     - 'admin|§e/npc move <id> [at <world> <x> <y> <z> [yaw]] §7- Move to your feet or a position'
-    - 'admin|§e/npc turn <id> [yaw] §7- Turn your way or to an angle'
+    - 'admin|§e/npc turn <id> [yaw] §7- Turn to an angle; without one, the way you are looking'
     - 'admin|§e/npc tp <id> §7- Go there'
     - 'admin|§e/npc show|hide <id> §7- Show or hide'
     - 'admin|§e/npc name <id> <name|-> §7- Override the name, - restores it'
     - 'admin|§e/npc time <id> <from|-> <until|-> §7- When it is there, like 2027-01-01 or 2027-01-01T18:00'
-    - 'admin|§e/npc path <id> add [seconds]|undo|clear|list §7- patrol route; add takes the point at your feet'
+    - 'admin|§e/npc path <id> add [seconds]|undo|list §7- patrol route; add takes the point at your feet'
+    - 'admin|§e/npc path <id> clear [confirm] §7- Clear the patrol route'
     - 'admin|§e/npc remove <id> [confirm] §7- Remove'
     - 'admin|§e/npc pack list|reload §7- List packs, install and read them again'
     - 'admin|§e/npc pack check <pack> §7- Check appearance and buttons'
@@ -81,7 +82,8 @@ msg:
   pathMoved: '§7The ${1} points of its route moved along; check them with /npc path ${0} list.'
   pathDropped: '§a${0} §eis in another world now, so its route was cleared. Please set a new one.'
   pathHead: '§6Route of ${0} §7(${1} points, from where it is placed)'
-  pathRow: '§7${0}'
+  pathRow: '§7${0}. ${1}, waits ${2} s'
+  confirmPathClear: '§eClear the route of ${0} (${1} points)? To confirm: /npc path ${0} clear confirm'
   placed: '§bPlaced §a${0}§b (${2}) at §a${1}'
   placedHint: '§7Sneak and click the role, or use /npc edit ${0}, to adjust it.'
   moved: '§bMoved §a${0} §bto §a${1}'
@@ -104,7 +106,7 @@ edit:
   row: '${0} (${1})'
   where: 'At: ${0} ${1} ${2} ${3}'
   move: Move here
-  face: Face me
+  face: Face where I stand
   show: Show
   hide: Hide
   name: Rename
@@ -119,6 +121,7 @@ edit:
   nameLabel: Name (empty for the name of the pack)
   fromLabel: From (empty for no limit)
   untilLabel: Until, excluded (empty for no limit)
+  moveAsk: 'Move ${0} to where you stand? It is at ${1} now, and moving is not undone automatically.'
   removeAsk: 'Remove ${0}? This cannot be undone.'
   noPacks: '§eThere are no packs. Put them into plugins/tokaNPC/npcs/ and run /npc pack reload.'
 
@@ -189,6 +192,8 @@ warn:
 
 err:
   pathWorld: '§cThe route must be in the world of the role: ${0}'
+  pathEmpty: '§e${0} has no patrol route'
+  otherWorld: '§eGo to the world of the role first: ${0}'
   pathFull: '§cA route has at most ${0} points'
   permission: '§cNo permission.'
   usage: '§eSee /npc help'

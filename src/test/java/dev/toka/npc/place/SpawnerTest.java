@@ -69,8 +69,19 @@ public class SpawnerTest {
         verify(driver, never()).close();
         assertTrue(told.isEmpty());
 
+        // Within loaded chunks it is moved; in its seat it stays.
+        var near = new cn.nukkit.level.Location(805, 64, 805, 90, 0, level);
+        spawner.move(id, near);
+        verify(driver).setPositionAndRotation(near, 90, 0, 90);
+        driver.riding = mock(Entity.class);
+        spawner.move(id, new cn.nukkit.level.Location(0, 64, 0, 0, 0, level));
+        assertSame(driver, spawner.live(id));
+        driver.riding = null;
+
+        // To a chunk that is not loaded it goes, without loading that chunk.
         when(level.getChunkIfLoaded(50, 50)).thenReturn(null);
-        spawner.check();
+        spawner.move(id, new cn.nukkit.level.Location(0, 64, 0, 0, 0, level));
+        verify(level, never()).getChunk(anyInt(), anyInt(), org.mockito.ArgumentMatchers.anyBoolean());
         verify(driver).close();
         assertNull(spawner.live(id));
         assertEquals(List.of("driver null"), told);

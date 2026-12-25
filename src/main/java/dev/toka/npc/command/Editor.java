@@ -16,6 +16,7 @@ import cn.nukkit.form.window.FormWindowCustom;
 import cn.nukkit.form.window.FormWindowModal;
 import cn.nukkit.form.window.FormWindowSimple;
 import dev.toka.npc.pack.PackRegistry;
+import dev.toka.npc.place.Gaze;
 import dev.toka.npc.place.Placement;
 import dev.toka.npc.place.PlacementStore;
 import dev.toka.npc.util.Permissions;
@@ -71,8 +72,8 @@ public final class Editor implements Listener {
         var window = new FormWindowSimple(texts.text("edit.row", one.id(), one.pack()), texts.text("edit.where", one.world(),
                 Math.floor(one.x()), Math.floor(one.y()), Math.floor(one.z())));
         var steps = new ArrayList<Runnable>();
-        button(window, steps, "edit.move", () -> again(player, id, "move", id));
-        button(window, steps, "edit.face", () -> again(player, id, "turn", id, String.valueOf(Math.floorMod(Math.round(player.yaw) + 180, 360))));
+        button(window, steps, "edit.move", () -> move(player, id));
+        button(window, steps, "edit.face", () -> face(player, id));
         button(window, steps, one.hidden() ? "edit.show" : "edit.hide", () -> again(player, id, one.hidden() ? "show" : "hide", id));
         button(window, steps, "edit.name", () -> name(player, id));
         button(window, steps, "edit.time", () -> time(player, id));
@@ -159,9 +160,33 @@ public final class Editor implements Listener {
     }
 
     private void remove(Player player, String id) {
-        var window = new FormWindowModal(texts.text("edit.remove"), texts.text("edit.removeAsk", id), texts.text("edit.remove"), texts.text("edit.back"));
+        ask(player, id, texts.text("edit.remove"), texts.text("edit.removeAsk", id), () -> run(player, "remove", id, "confirm"));
+    }
+
+    private void move(Player player, String id) {
+        Placement one = present(player, id);
+        if (one == null) return;
+        String where = one.world() + " " + (int) Math.floor(one.x()) + " " + (int) Math.floor(one.y()) + " " + (int) Math.floor(one.z());
+        ask(player, id, texts.text("edit.move"), texts.text("edit.moveAsk", id, where), () -> again(player, id, "move", id));
+    }
+
+    /** Towards the feet of the player, wherever the player looks; the command without an angle takes the direction of the player instead. */
+    private void face(Player player, String id) {
+        Placement one = present(player, id);
+        if (one == null) return;
+        if (!player.getLevel().getFolderName().equalsIgnoreCase(one.world())) {
+            player.sendMessage(texts.text("err.otherWorld", one.world()));
+            return;
+        }
+        double yaw = Gaze.facing(player.x - one.x(), 0, player.z - one.z())[0];
+        again(player, id, "turn", id, String.valueOf(Math.round(yaw) % 360));
+    }
+
+    /** Asks before something that cannot be undone; anything but yes leads back to the placement. */
+    private void ask(Player player, String id, String title, String question, Runnable yes) {
+        var window = new FormWindowModal(title, question, title, texts.text("edit.back"));
         show(player, window, answered -> {
-            if (((FormResponseModal) answered.getResponse()).getClickedButtonId() == 0) run(player, "remove", id, "confirm");
+            if (((FormResponseModal) answered.getResponse()).getClickedButtonId() == 0) yes.run();
             else edit(player, id);
         });
     }

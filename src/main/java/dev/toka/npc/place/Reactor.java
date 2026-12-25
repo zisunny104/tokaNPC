@@ -73,7 +73,12 @@ public final class Reactor implements Listener {
         close.keySet().retainAll(roles);
     }
 
-    public void react(Player player, NpcEntity npc, String on) {
+    /**
+     * Plays the first reaction to this event that applies.
+     *
+     * @return whether the role said something
+     */
+    public boolean react(Player player, NpcEntity npc, String on) {
         List<NpcPack.Reaction> all = npc.role().pack().reactions();
         for (int i = 0; i < all.size(); i++) {
             NpcPack.Reaction one = all.get(i);
@@ -82,14 +87,17 @@ public final class Reactor implements Listener {
             var mine = waiting.computeIfAbsent(player.getUniqueId(), id -> new HashMap<>());
             String key = npc.role().id() + "/" + i;
             long now = clock.millis();
-            if (mine.getOrDefault(key, 0L) > now || ThreadLocalRandom.current().nextInt(100) >= one.chance()) continue;
+            if (mine.getOrDefault(key, 0L) > now) continue;
+            // Also when it does not happen, or trying again at once would make every chance a sure thing.
             mine.put(key, now + one.cooldown() * 1000L);
+            if (ThreadLocalRandom.current().nextInt(100) >= one.chance()) continue;
             play(npc, one.play());
             if (!one.sound().isEmpty()) sound(player, npc.entity(), one.sound());
             if (!one.say().isEmpty())
                 player.sendMessage(texts.text("menu.say", npc.role().name(), one.say().get(ThreadLocalRandom.current().nextInt(one.say().size()))));
-            return;
+            return !one.say().isEmpty();
         }
+        return false;
     }
 
     /** The pause varies by half, so roles do not move in step. */

@@ -1,6 +1,6 @@
 # tokaNPC
 
-可點擊的角色插件：導覽、領獎勵、辦業務。外型可以是玩家造型或原版生物，不需要資源包。指令是 `/npc`。第一次使用請看[教學](docs/TUTORIAL.md)。
+可點擊的角色插件：導覽、領獎勵、辦業務。外型可以是玩家造型或原版生物，不需要資源包；也可以用附資源包的自訂模型。指令是 `/npc`。第一次使用請看[教學](docs/TUTORIAL.md)。
 
 角色由三個部分組成，互不寫死：
 
@@ -20,7 +20,9 @@
 | `/npc place <角色包> [編號]` | 放在腳下，面向自己的方向 |
 | `/npc place <角色包> [編號] at <世界> <x> <y> <z> [面向]` | 放在指定位置，後台可用 |
 | `/npc move <編號> [at <世界> <x> <y> <z> [面向]]` | 移到腳下或指定位置；省略面向時不變 |
-| `/npc turn <編號> [面向]` | 轉向 |
+| `/npc turn <編號> [面向]` | 轉向指定角度；省略時和自己看的方向相同 |
+| `/npc path <編號> add [停秒數]\|undo\|list` | 巡邏路線：加入腳下這一點、拿掉最後一點、查看 |
+| `/npc path <編號> clear [confirm]` | 清除巡邏路線 |
 | `/npc show\|hide <編號>` | 顯示、隱藏 |
 | `/npc name <編號> <名稱\|->` | 覆寫名稱，`-` 還原 |
 | `/npc time <編號> <開始\|-> <結束\|->` | 出現期間，`-` 表示不限 |
@@ -33,6 +35,7 @@
 
 - x、z 寫整數時取方塊中央；玩家可用 `~`。面向為角度：0 南、90 西、180 北、270 東。
 - 編號只用小寫英文、數字與連字號。
+- 其他插件管理的角色（編號含 `:`）只能用 `list`、`info`、`tp`。
 
 | 權限 | 預設 | 用途 |
 | --- | --- | --- |
@@ -63,12 +66,13 @@ greeting: [喵。, 呼嚕呼嚕……]
 | `arms` | `wide` | `wide`、`slim` |
 | `hand`、`armor` | 無 | 物品識別碼；`armor` 可填 `head`、`chest`、`legs`、`feet` |
 | `baby`、`variant`、`color` | 無 | 只用於支援的生物 |
-| `pose` | `stand` | `stand`、`sit`；`sit` 只用於支援的生物 |
+| `pose` | `stand` | `stand`、`sit`、`sneak`、`sleep`，或依 `when` 切換的清單；`sit` 只用於支援的生物 |
+| `model` | 無 | 自訂模型的識別碼，如 `toka:robot`；角色包要附 `resource_pack/`，安裝後完整重啟。它會送給每位玩家，只安裝可信任的 ZIP |
 | `scale` | `1.0` | 0.25–3.0 |
 | `name-visible` | `always` | `always`、`look`、`never` |
 | `look-at-player` | `true` | 有人靠近時轉頭 |
 | `greeting` | 無 | 台詞，文字或清單，清單隨機取一則 |
-| `reactions` | 無 | 玩家走近（`near`）或點擊（`click`）時揮手（`wave`、`swing`）、走一小圈（`spin`）、發出音效（`sound`）或說話，見[教學](docs/TUTORIAL.md) |
+| `reactions` | 無 | 玩家走近（`near`）、點擊（`click`）、動作結束（`success`、`refused`）、閒著（`idle`）或其他插件的事件（如 `train.arrive`）時，揮手或拍手（`wave`、`swing`、`clap`）、走一小圈（`spin`）、發出音效（`sound`）或說話，見[教學](docs/TUTORIAL.md) |
 | `use-text` | 語系檔 | 觸控裝置的互動按鈕 |
 | `click` | 無 | 點一下就執行的動作，不可與 `buttons` 同時使用 |
 | `buttons` | 無 | 要玩家選擇時的選單，每層最多 16 個，最多三層 |

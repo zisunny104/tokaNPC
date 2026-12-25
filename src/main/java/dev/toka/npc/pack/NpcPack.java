@@ -78,7 +78,7 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
      * @param play     wave, clap, swing, spin (walks a small circle) or empty
      * @param sound    a sound of the game such as mob.cat.meow, or empty
      * @param cooldown seconds before the same player causes it again; for idle, the usual pause
-     * @param chance   percent of the times it happens
+     * @param chance   percent of the times it happens; the cooldown starts either way
      * @param row      its number in the file, from 1
      */
     public record Reaction(String on, String play, String sound, List<String> say, int cooldown, int chance, Schedule when,

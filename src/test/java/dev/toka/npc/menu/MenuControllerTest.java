@@ -94,7 +94,7 @@ public class MenuControllerTest {
 
     @Test public void onlyUsableButtonsAreShownAndRun() {
         role("greeting: Hi\nbuttons: [{label: A, action: shop.none}, {label: B, action: shop.open, reply: Bye}, {label: C, text: T, permission: demo.no}, {label: D, text: T}]");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals("Hi", windows.getLast().getContent());
         assertEquals(List.of("B", "D"), buttons());
         press(0);
@@ -104,20 +104,29 @@ public class MenuControllerTest {
 
     @Test public void withoutUsableButtonsOnlyTheGreetingIsSaid() {
         role("greeting: Meow\nbuttons: [{label: A, action: shop.none}]");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertTrue(windows.isEmpty());
         assertEquals(List.of("Demo: Meow"), said);
         role("greeting: Meow");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals("Demo: Meow", said.getLast());
         role("buttons: [{label: A, action: shop.none}]");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals("a click is never left without an answer", "Demo: reply.closed", said.getLast());
+    }
+
+    @Test public void aReactionThatSpokeStandsForTheGreeting() {
+        role("greeting: Meow");
+        menus.click(player, npc, true);
+        assertTrue(said.isEmpty());
+        role("buttons: [{label: A, action: shop.none}]");
+        menus.click(player, npc, true);
+        assertEquals(List.of("Demo: reply.closed"), said);
     }
 
     @Test public void submenusLeadBackAndGuidesAreSaid() {
         role("buttons: [{label: A, buttons: [{label: B, text: [One, Two]}, {label: C, text: T}]}, {label: D, text: T}]");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         press(0);
         assertEquals(List.of("B", "C", "menu.back"), buttons());
         press(2);
@@ -131,43 +140,43 @@ public class MenuControllerTest {
 
     @Test public void aSingleUsableButtonNeedsNoWindow() {
         role("buttons: [{label: A, action: shop.open, reply: Bye}, {label: B, action: shop.none}]");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals(List.of("Demo: Bye"), said);
         role("buttons: [{label: A, text: [One, Two]}]");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals("Demo: Two", said.getLast());
         assertTrue(windows.isEmpty());
         role("buttons: [{label: A, buttons: [{label: B, text: T}, {label: C, text: T}]}]");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals("no way back to a level without a choice", List.of("B", "C"), buttons());
     }
 
     /** The click of a role with its own action: no window, one result at a time, and always an answer. */
     @Test public void aClickRunsTheActionAtOnce() {
         role("click: {action: shop.open, permission: demo.vip, reply: {done: 'Here, {player} - {amount}', closed: Shut}}");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals(List.of("Demo: Shut"), said);
         when(player.hasPermission("demo.vip")).thenReturn(true);
         open.set(false); // available only hides buttons; the action itself says that it is closed
         ending = new CompletableFuture<>();
         var first = ending;
-        menus.click(player, npc);
-        menus.click(player, npc);
+        menus.click(player, npc, false);
+        menus.click(player, npc, false);
         assertEquals(1, ran.get());
         first.complete(Map.of("result", "done", "amount", "4"));
         assertEquals("Demo: Here, Ann - 4", said.getLast());
         ending = CompletableFuture.completedFuture(Map.of("result", "closed"));
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals(2, ran.get());
         assertEquals("Demo: Shut", said.getLast());
         ending = new CompletableFuture<>();
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         now(Instant.parse("2026-12-25T12:00:10Z"));
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals("a result that never comes does not block for ever", 4, ran.get());
         role("click: {action: shop.none}");
         menus.forget(player.getUniqueId());
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         assertEquals("Demo: reply.failed", said.getLast());
         assertTrue(windows.isEmpty());
     }
@@ -177,13 +186,13 @@ public class MenuControllerTest {
         role("click: {action: shop.open, reply: Bye}");
         for (String end : new String[]{"used", null, "done"}) {
             ending = new CompletableFuture<>();
-            menus.click(player, npc);
+            menus.click(player, npc, false);
             assertTrue(said.isEmpty());
             ending.complete(end == null ? null : Map.of("result", end));
             if (end != null) assertEquals(end.equals("done") ? "Demo: Bye" : "Demo: reply.used", said.removeLast());
         }
         ending = new CompletableFuture<>();
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         when(player.isOnline()).thenReturn(false);
         ending.complete(Map.of("result", "done"));
         assertTrue(said.isEmpty());
@@ -191,19 +200,19 @@ public class MenuControllerTest {
 
     @Test public void answersAreCheckedAgain() {
         role("buttons: [{label: B, action: shop.open}, {label: Z, text: T}]");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         open.set(false);
         press(0);
         assertEquals(List.of("menu.unavailable"), said);
         open.set(true);
 
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         when(player.distanceSquared((Entity) npc)).thenReturn(65.0);
         press(0);
         assertEquals("menu.far", said.getLast());
         when(player.distanceSquared((Entity) npc)).thenReturn(64.0);
 
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         when(spawner.live("demo-1")).thenReturn(null);
         press(0);
         assertEquals("menu.expired", said.getLast());
@@ -215,7 +224,7 @@ public class MenuControllerTest {
 
     @Test public void aPackChangedMeanwhileIsNotUsedWithItsOldButtons() {
         role("buttons: [{label: B, action: shop.open}, {label: Z, text: T}]");
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         role("buttons: [{label: B, action: shop.open, permission: vip}, {label: Z, text: T}]");
         press(0);
         assertEquals(List.of("menu.unavailable"), said);
@@ -223,14 +232,14 @@ public class MenuControllerTest {
 
     @Test public void oldAndForeignAnswersAreDropped() {
         role("buttons: [{label: B, action: shop.open}, {label: Z, text: T}]");
-        menus.click(player, npc);
-        menus.click(player, npc);
+        menus.click(player, npc, false);
+        menus.click(player, npc, false);
         answer(1, 0);
         assertEquals(0, ran.get());
         answer(2, 0);
         answer(2, 0);
         assertEquals(1, ran.get());
-        menus.click(player, npc);
+        menus.click(player, npc, false);
         menus.forget(player.getUniqueId());
         press(0);
         assertEquals(1, ran.get());
@@ -245,7 +254,7 @@ public class MenuControllerTest {
     }
 
     @Test public void clicksHalfASecondApartCount() {
-        var clicks = new ClickListener(menus, (who, role) -> true);
+        var clicks = new ClickListener(menus, (who, role) -> true, (who, role) -> false);
         UUID one = UUID.randomUUID();
         assertTrue(clicks.counts(one, 1000));
         assertFalse(clicks.counts(one, 1499));

@@ -46,13 +46,16 @@ final class Completion {
         out.put("move", form(move, id));
         out.put("moveAt", form(new CommandParameter[]{move, id}, at));
         out.put("turn", form(word("action", "TokaNpcTurn", "turn"), id, yaw));
-        out.put("remove", form(word("action", "TokaNpcRemove", "remove"), id, CommandParameter.newEnum("confirm", true, new CommandEnum("TokaNpcConfirm", "confirm"))));
+        var confirm = CommandParameter.newEnum("confirm", true, new CommandEnum("TokaNpcConfirm", "confirm"));
+        out.put("remove", form(word("action", "TokaNpcRemove", "remove"), id, confirm));
         out.put("name", form(word("action", "TokaNpcName", "name"), id, CommandParameter.newType("name", CommandParamType.RAWTEXT)));
         out.put("packSet", form(word("action", "TokaNpcPackSet", "pack-set"), id, pack));
         out.put("time", form(word("action", "TokaNpcTime", "time"), id, CommandParameter.newType("from", CommandParamType.STRING),
                 CommandParameter.newType("until", CommandParamType.STRING)));
-        out.put("path", form(word("action", "TokaNpcPath", "path"), id, word("step", "TokaNpcPathDo", "add", "undo", "clear", "list"),
-                CommandParameter.newType("seconds", true, CommandParamType.INT)));
+        var path = word("action", "TokaNpcPath", "path");
+        out.put("path", form(path, id, word("step", "TokaNpcPathDo", "undo", "list")));
+        out.put("pathAdd", form(path, id, word("step", "TokaNpcPathAdd", "add"), CommandParameter.newType("seconds", true, CommandParamType.INT)));
+        out.put("pathClear", form(path, id, word("step", "TokaNpcPathClear", "clear"), confirm));
         var packAction = word("action", "TokaNpcPacks", "pack");
         out.put("pack", form(packAction, word("step", "TokaNpcPacksDo", "list", "reload")));
         out.put("packCheck", form(packAction, word("step", "TokaNpcPacksCheck", "check"), pack));

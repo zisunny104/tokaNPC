@@ -6,6 +6,7 @@ import cn.nukkit.event.Listener;
 import cn.nukkit.event.entity.EntityDespawnEvent;
 import cn.nukkit.event.level.ChunkLoadEvent;
 import cn.nukkit.level.Level;
+import cn.nukkit.level.Location;
 import cn.nukkit.level.format.FullChunk;
 import cn.nukkit.math.Vector3;
 import cn.nukkit.plugin.Plugin;
@@ -179,6 +180,19 @@ public final class Spawner implements Listener {
     public void refresh(String id) {
         close(id);
         check();
+    }
+
+    /**
+     * Takes the role of another plugin to its new spot. While it rides it stays in its seat, and where that spot is not
+     * loaded it goes, until it is: no chunk is loaded for it.
+     */
+    public void move(String id, Location to) {
+        NpcEntity npc = live(id);
+        if (npc != null && npc.entity().riding != null) return;
+        if (npc != null && npc.entity().getLevel() == to.getLevel() && chunk(to.getLevel().getFolderName(), to.getChunkX(), to.getChunkZ()) != null) {
+            npc.entity().setPositionAndRotation(to, to.yaw, 0, to.yaw);
+            npc.entity().updateMovement();
+        } else refresh(id);
     }
 
     /** Builds every role again after packs or settings were read. */

@@ -16,7 +16,7 @@
 | 方法 | 作用 |
 | --- | --- |
 | `placeRole(plugin, key, pack, location, overrides)` | 放置或取代；回傳 `npc.id` |
-| `moveRole(plugin, key, location)` | 移動，保留其他設定 |
+| `moveRole(plugin, key, location)` | 移動，保留其他設定。坐著時留在座位上，只改變它下次出現的原位；目的地的區塊沒有載入時先消失，載入後在那裡出現 |
 | `removeRole(plugin, key)` | 移除 |
 | `roleEntity(plugin, key)` | 目前的實體，例如讓它坐上座位；不在時為 `null` |
 | `watchRoles(plugin, watcher)` | 角色出現或消失時通知，見下 |

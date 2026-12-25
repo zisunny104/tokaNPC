@@ -52,8 +52,10 @@ public final class Gaze {
         return nearest;
     }
 
-    /** @return yaw from 0 to 360 and pitch from -90 to 90 */
-    static double[] facing(double dx, double dy, double dz) {
+    /** The way to look at something this far away.
+     *
+     * @return yaw from 0 to 360 and pitch from -90 to 90 */
+    public static double[] facing(double dx, double dy, double dz) {
         double flat = Math.sqrt(dx * dx + dz * dz);
         double yaw = flat < 1e-6 ? 0 : (Math.toDegrees(Math.atan2(-dx, dz)) + 360) % 360;
         return new double[]{yaw, flat < 1e-6 && Math.abs(dy) < 1e-6 ? 0 : -Math.toDegrees(Math.atan2(dy, flat))};

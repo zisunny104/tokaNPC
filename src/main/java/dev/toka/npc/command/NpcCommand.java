@@ -307,7 +307,7 @@ public final class NpcCommand extends Command {
 
     private static Note point(int number) { return number == 0 ? new Note("msg.pathHome") : new Note("msg.pathPoint", number); }
 
-    /** /npc path <id> add [seconds] | undo | clear | list */
+    /** /npc path <id> add [seconds] | undo | clear [confirm] | list */
     private void path(CommandSender sender, String[] args) {
         var one = placement(args);
         String step = need(args, 2).toLowerCase(Locale.ROOT);
@@ -321,19 +321,33 @@ public final class NpcCommand extends Command {
                 blocked(sender, one.id(), false);
                 sender.sendMessage(texts.text("msg.pathHint"));
             }
-            case "undo" -> save(sender, one.routed(null, false), "msg.pathUndone");
-            case "clear" -> save(sender, one.routed(null, true), "msg.pathCleared");
+            case "undo" -> {
+                if (one.path().isEmpty()) throw new Note.Refused("err.pathEmpty", one.id());
+                save(sender, one.routed(null, false), "msg.pathUndone");
+            }
+            case "clear" -> {
+                if (one.path().isEmpty()) throw new Note.Refused("err.pathEmpty", one.id());
+                if (confirmed(args, 3)) save(sender, one.routed(null, true), "msg.pathCleared");
+                else sender.sendMessage(texts.text("msg.confirmPathClear", one.id(), one.path().size()));
+            }
             case "list" -> {
-                sender.sendMessage(texts.text("msg.pathHead", one.id(), one.path().size()));
-                for (Object point : one.path()) sender.sendMessage(texts.text("msg.pathRow", point));
+                var stops = one.stops();
+                if (stops.isEmpty()) throw new Note.Refused("err.pathEmpty", one.id());
+                sender.sendMessage(texts.text("msg.pathHead", one.id(), stops.size()));
+                for (int i = 0; i < stops.size(); i++) {
+                    double[] at = stops.get(i);
+                    sender.sendMessage(texts.text("msg.pathRow", i + 1, String.format(Locale.ROOT, "%.2f %.2f %.2f", at[0], at[1], at[2]), (int) at[3]));
+                }
             }
             default -> throw new Note.Refused("err.usage");
         }
     }
 
+    private static boolean confirmed(String[] args, int index) { return args.length > index && args[index].equalsIgnoreCase("confirm"); }
+
     private void remove(CommandSender sender, String[] args) {
         var one = placement(args);
-        if (args.length < 3 || !args[2].equalsIgnoreCase("confirm")) {
+        if (!confirmed(args, 2)) {
             sender.sendMessage(texts.text("msg.confirmRemove", one.id(), where(one)));
             return;
         }
