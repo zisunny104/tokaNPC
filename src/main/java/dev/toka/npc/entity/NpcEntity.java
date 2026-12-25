@@ -1,0 +1,31 @@
+package dev.toka.npc.entity;
+
+import cn.nukkit.entity.Entity;
+import cn.nukkit.entity.EntityInteractable;
+import cn.nukkit.level.format.FullChunk;
+import cn.nukkit.math.Vector3;
+import cn.nukkit.nbt.tag.CompoundTag;
+import dev.toka.npc.look.Look;
+import dev.toka.npc.pack.NpcPack;
+
+/**
+ * What both kinds of role entity share: never saved, never hurt, never pushed, and no vanilla logic each tick.
+ * The core calls overridden methods while it still constructs the entity, so nothing here may need the role by then.
+ */
+public interface NpcEntity extends EntityInteractable {
+    /** The role an entity plays. */
+    record Role(String placement, NpcPack pack, Look look, String name, String useText) {}
+
+    Role role();
+
+    default Entity entity() { return (Entity) this; }
+
+    @Override default String getInteractButtonText() { return role().useText(); }
+
+    @Override default boolean canDoInteraction() { return true; }
+
+    static NpcEntity create(FullChunk chunk, Vector3 at, float yaw, Role role) {
+        CompoundTag tag = Entity.getDefaultNBT(at, null, yaw, 0).putFloat("Scale", role.look().shownScale());
+        return role.look().species() == null ? new HumanNpc(chunk, tag, role) : new CreatureNpc(chunk, tag, role);
+    }
+}

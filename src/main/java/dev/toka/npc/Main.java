@@ -10,12 +10,21 @@ import cn.nukkit.item.Item;
 import cn.nukkit.plugin.Plugin;
 import cn.nukkit.plugin.PluginBase;
 import dev.toka.i18n.Messages;
+import dev.toka.npc.command.NpcCommand;
+import dev.toka.npc.entity.NpcEntity;
+import dev.toka.npc.menu.ActionRegistry;
+import dev.toka.npc.menu.ClickListener;
+import dev.toka.npc.menu.MenuController;
+import dev.toka.npc.pack.PackInstaller;
+import dev.toka.npc.pack.PackRegistry;
+import dev.toka.npc.place.PlacementStore;
+import dev.toka.npc.place.Spawner;
+import dev.toka.npc.util.Note;
+import dev.toka.npc.util.Settings;
+import dev.toka.npc.util.Texts;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.time.DateTimeException;
-import java.time.ZoneId;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
@@ -25,36 +34,37 @@ import java.util.function.Function;
 public final class Main extends PluginBase implements Listener {
     /** The version of the API; it goes up only when something existing changes. */
     public static final int API_VERSION = 1;
-    static final String USE = "tokaNPC.use", ADMIN = "tokaNPC.admin";
-
-    record Settings(ZoneId zone, int maxNpcs, double lookRadius, double menuDistance) {}
 
     private static volatile Main instance;
-    private Messages messages;
+    private Texts texts;
     private Settings settings;
-    private Actions registry;
-    private Packs packs;
-    private Placements placements;
+    private ActionRegistry registry;
+    private PackRegistry packs;
+    private PlacementStore placements;
     private Spawner spawner;
-    private Menus menus;
+    private MenuController menus;
     private NpcCommand command;
 
     @Override public void onEnable() {
         saveDefaultConfig();
-        messages = new Messages(getClass().getClassLoader(), getDataFolder().toPath(), getConfig().getString("language", "zh-TW"), getLogger()::warning);
-        settings = readSettings();
+        texts = new Texts(new Messages(getClass().getClassLoader(), getDataFolder().toPath(), getConfig().getString("language", "zh-TW"), getLogger()::warning));
+        settings = Settings.read(getConfig(), this::warn);
         Path folder = getDataFolder().toPath();
-        registry = new Actions(this::warn);
-        packs = new Packs(folder.resolve("npcs"), Main::item);
-        placements = new Placements(folder.resolve("npcs.yml"));
-        spawner = new Spawner(this);
-        menus = new Menus(this);
+        registry = new ActionRegistry(this::warn);
+        packs = new PackRegistry(folder.resolve("npcs"), Main::item);
+        placements = new PlacementStore(folder.resolve("npcs.yml"));
+        spawner = new Spawner(this, packs, placements, () -> settings, texts, this::warn);
+        menus = new MenuController(registry, spawner, () -> settings, texts);
         instance = this;
         readPacks();
         readPlacements();
         var plugins = getServer().getPluginManager();
-        for (Listener listener : List.of(this, spawner, new Clicks(this))) plugins.registerEvents(listener, this);
-        command = new NpcCommand(this);
+        for (Listener listener : List.of(this, spawner, new ClickListener(menus, this::announce))) plugins.registerEvents(listener, this);
+        command = new NpcCommand(getServer(), texts, () -> settings, packs, placements, spawner, registry, new NpcCommand.Reloader() {
+            @Override public void packs() { readPacks(); }
+
+            @Override public boolean all() { return reloadAll(); }
+        });
         var commands = getServer().getCommandMap();
         commands.register("tokaNPC", command);
         if (commands.getCommand("npc") != command) warn(new Note("log.commandTaken"));
@@ -80,20 +90,6 @@ public final class Main extends PluginBase implements Listener {
         if (instance == this) instance = null;
     }
 
-    private Settings readSettings() {
-        var config = getConfig();
-        ZoneId zone;
-        String name = config.getString("timezone", "Asia/Taipei");
-        try {
-            zone = ZoneId.of(name);
-        } catch (DateTimeException unknown) {
-            zone = ZoneId.of("Asia/Taipei");
-            warn(new Note("log.timezone", name));
-        }
-        return new Settings(zone, Math.max(0, config.getInt("max-npcs", 100)), Math.clamp(config.getDouble("look-radius", 5), 0, 32),
-                Math.clamp(config.getDouble("menu-distance", 8), 2, 64));
-    }
-
     private static Item item(String id) {
         try {
             Item item = Item.fromString(id);
@@ -104,7 +100,7 @@ public final class Main extends PluginBase implements Listener {
     }
 
     /** Installs new ZIP files and reads all packs. */
-    void readPacks() {
+    private void readPacks() {
         try {
             PackInstaller.installAll(getDataFolder().toPath().resolve("npcs"), this::warnPack);
             packs.load(settings.zone(), this::warnPack);
@@ -116,7 +112,7 @@ public final class Main extends PluginBase implements Listener {
     private void warnPack(String pack, Note note) { warn(new Note("log.pack", pack, note)); }
 
     /** @return whether npcs.yml was read; if not, the placements in memory stay */
-    boolean readPlacements() {
+    private boolean readPlacements() {
         try {
             placements.load(settings.zone(), (id, note) -> warn(new Note("log.placement", id, note)));
             return true;
@@ -127,10 +123,10 @@ public final class Main extends PluginBase implements Listener {
     }
 
     /** /npc reload: the config, the texts, the packs and the placements. */
-    boolean reloadAll() {
+    private boolean reloadAll() {
         reloadConfig();
-        messages.language(getConfig().getString("language", "zh-TW"));
-        settings = readSettings();
+        texts.language(getConfig().getString("language", "zh-TW"));
+        settings = Settings.read(getConfig(), this::warn);
         registry.clearWarnings();
         readPacks();
         boolean read = readPlacements();
@@ -139,22 +135,13 @@ public final class Main extends PluginBase implements Listener {
         return read;
     }
 
-    Settings settings() { return settings; }
-    Actions registry() { return registry; }
-    Packs packs() { return packs; }
-    Placements placements() { return placements; }
-    Spawner spawner() { return spawner; }
-    Menus menus() { return menus; }
+    private void warn(Note note) { getLogger().warning(texts.text(note)); }
 
-    String text(String key, Object... args) {
-        return messages.text(key, Arrays.stream(args).map(arg -> arg instanceof Note note ? text(note) : arg).toArray());
+    private boolean announce(Player player, NpcEntity npc) {
+        var click = new NpcClickEvent(player, npc.role().placement(), npc.role().pack().id(), npc.entity());
+        getServer().getPluginManager().callEvent(click);
+        return !click.isCancelled();
     }
-
-    String text(Note note) { return text(note.key(), note.args()); }
-
-    List<String> lines(String key) { return messages.lines(key); }
-
-    void warn(Note note) { getLogger().warning(text(note)); }
 
     @EventHandler public void onPluginDisable(PluginDisableEvent event) { registry.drop(event.getPlugin()); }
 
@@ -167,7 +154,7 @@ public final class Main extends PluginBase implements Listener {
 
     // API: other plugins, see README
 
-    private static Actions service() {
+    private static ActionRegistry service() {
         Main main = instance;
         if (main == null || !main.isEnabled()) throw new IllegalStateException("tokaNPC unavailable");
         if (!main.getServer().isPrimaryThread()) throw new IllegalStateException("NPC API requires the server thread");
@@ -185,14 +172,14 @@ public final class Main extends PluginBase implements Listener {
      */
     public static void registerAction(Plugin owner, String id, String name, String description, String[] required, String[] optional,
                                       BiPredicate<Player, Map<String, String>> available, BiPredicate<Player, Map<String, String>> run) {
-        service().register(new Actions.Action(owner, id, name, description, words(required), words(optional), available, run));
+        service().register(new ActionRegistry.Action(owner, id, name, description, words(required), words(optional), available, run));
     }
 
     public static void unregisterAction(Plugin owner, String id) { service().unregister(owner, id); }
 
     /** Registers a condition for the require list of buttons; the same rules as for actions. The test must be quick and touch no files. */
     public static void registerCondition(Plugin owner, String id, String description, String[] required, BiPredicate<Player, Map<String, String>> test) {
-        service().register(new Actions.Condition(owner, id, description, words(required), test));
+        service().register(new ActionRegistry.Condition(owner, id, description, words(required), test));
     }
 
     /** Optional, after the action: looks at the arguments of a button for /npc pack check; null when they are right, else the reason. */
@@ -201,7 +188,7 @@ public final class Main extends PluginBase implements Listener {
     }
 
     /** The IDs of the registered actions. */
-    public static List<String> actions() { return service().actions().stream().map(Actions.Action::id).toList(); }
+    public static List<String> actions() { return service().actions().stream().map(ActionRegistry.Action::id).toList(); }
 
     private static List<String> words(String[] names) { return names == null ? List.of() : List.of(names); }
 }

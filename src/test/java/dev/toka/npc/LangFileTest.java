@@ -1,6 +1,7 @@
 package dev.toka.npc;
 
 import dev.toka.i18n.Messages;
+import dev.toka.npc.util.YamlCodec;
 import org.junit.Test;
 
 import java.io.IOException;
@@ -20,7 +21,7 @@ public class LangFileTest {
 
     private static Map<String, String> texts(String language) throws IOException {
         var out = new TreeMap<String, String>();
-        flatten("", Yamls.read(Files.readString(Path.of("src/main/resources/lang", language + ".yml"))), out);
+        flatten("", YamlCodec.read(Files.readString(Path.of("src/main/resources/lang", language + ".yml"))), out);
         return out;
     }
 

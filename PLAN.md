@@ -19,20 +19,24 @@
 內建預設造型 ───┘
 ```
 
-| 類別（`dev.toka.npc`） | 職責 |
-| --- | --- |
-| `Main` | 啟動、設定、公開靜態 API |
-| `NpcCommand`、`Completion` | 指令、Tab 補全 |
-| `PackInstaller`、`Packs`、`NpcPack` | ZIP 安裝、讀取、驗證 |
-| `Schedule` | 時間規則 |
-| `Looks`、`Look`、`Skins`、`Species` | 外型判定與退回、判定結果、皮膚讀取、生物表 |
-| `HumanNpc`、`CreatureNpc`、`NpcBody` | 兩種實體與共同介面 |
-| `Placements`、`Placement`、`Spawner` | 擺放存檔、依區塊生成與補回 |
-| `Actions` | 動作登記表 |
-| `Clicks`、`Menus`、`NpcClickEvent` | 點擊、選單、公開事件 |
-| `Note`、`WarnOnce`、`Yamls` | 可翻譯的提示、同一原因只記一次、YAML 讀寫 |
-| `Walker`、`WalkPath` | 走動（第二階段） |
-| `AdminWindow` | 管理視窗（A15） |
+套件由下往上排列，只能使用排在前面的套件，由 `PackageOrderTest` 檢查：
+
+| 套件（`dev.toka.npc.`） | 內容 | 使用 |
+| --- | --- | --- |
+| `util` | `Schedule` 時間規則、`Note` 可翻譯的提示、`Texts` 語系、`Settings`、`Permissions`、`WarnOnce`、`YamlCodec` | 無 |
+| `look` | `Appearance` 角色包寫的外型 → `LookResolver` 判定 → `Look` 實際顯示；`SkinLoader`、`Species` | util |
+| `pack` | `NpcPack`、`PackRegistry`、`PackInstaller` | look、util |
+| `entity` | `NpcEntity` 共同介面、`HumanNpc`、`CreatureNpc`、`EntityRules` 共同行為 | pack、look |
+| `place` | `Placement`、`PlacementStore`、`Spawner` | entity、pack、util |
+| `menu` | `ClickListener`、`MenuController`、`ActionRegistry` | place、entity、pack、util |
+| `command` | `NpcCommand`、`Completion` | menu、place、pack、util |
+| 根 | `Main`（組裝、生命週期、公開 API）、`NpcClickEvent` | 全部 |
+
+- 其他套件不使用 `Main`；需要的物件由建構子傳入，需要 `Main` 處理的事以介面或函式傳入。
+- 對外只保證 `Main` 的公開靜態方法與 `NpcClickEvent`；其他 `public` 只供跨套件使用。
+- 字尾說明職責：`Registry` 登記、`Store` 存檔、`Loader` 讀取、`Resolver` 判定、`Listener` 接事件、`Installer` 安裝、`Controller` 處理視窗流程、`Codec` 轉換格式。不使用只差一個 s 的名稱。
+- 兩種實體的核心父類別不同，父類別已有的方法優先於介面預設方法，所以各自覆寫，內容只轉呼叫 `EntityRules` 或回傳固定值。
+- 之後的類別：`place` 放 `Walker`、`WalkPath`；`entity` 放 `ModelNpc`；管理視窗 `AdminWindow` 放 `command`。
 
 專案設定比照 tokaSigns 的 `pom.xml`（Java 21、JUnit 4、shade 重新定位 tokaI18n 與 SnakeYAML），不需要 tokaStorage。`plugin.yml` 使用 `load: POSTWORLD`，只宣告權限；指令在程式內註冊。授權 GPL-3.0。
 
@@ -194,7 +198,7 @@ greeting: 喵。
 | `geometryData` | **不可為 null，至少 2 字元的有效 JSON** | 先用 `{}`，由客戶端套用內建人形 |
 | `trusted` | 預設 `true` | 保持預設 |
 
-- `geometryData` 為 `{}` 時能否正常顯示，需遊戲內確認。不行就改附自製的人形 geometry（自訂名稱 `geometry.toka.npc`），只需改 `Skins`。
+- `geometryData` 為 `{}` 時能否正常顯示，需遊戲內確認。不行就改附自製的人形 geometry（自訂名稱 `geometry.toka.npc`），只需改 `SkinLoader`。
 - `EntityHuman.initEntity` 會直接讀取皮膚，建構前沒有皮膚會出錯。建構時把皮膚放進 NBT 的 `Skin`（含 `Data`、`SkinImageWidth`、`SkinImageHeight`、`ModelId`、`SkinResourcePatch`、`GeometryData`、`ArmSize`），完成後再 `setSkin` 為共用物件以節省記憶體。
 - 讀 PNG 時先看檔案大小（上限 1 MiB）與尺寸，再解碼。
 - 內建造型為原創 64×64 圖，放 `src/main/resources/skins/default.png`，由 `tools/skin.py` 產生。不使用官方素材。內建圖也讀不到時，以程式產生純色圖，確保一定有外型。
@@ -483,7 +487,7 @@ npcs:
 - 相依：無
 
 **A2. 角色包格式**
-- 檔案：`NpcPack`、`Packs`、測試
+- 檔案：`NpcPack`、`PackRegistry`、測試
 - 內容：讀取第 3 節全部欄位；結構錯誤拒絕，外型錯誤只記錄
 - 完成：測試涵蓋完整範例、最少欄位、每種錯誤、重複 `uuid`、`npc.` 參數、按鈕同時有 `action` 與 `text`
 - 相依：A1
@@ -494,20 +498,20 @@ npcs:
 - 相依：A2
 
 **A4. 皮膚與內建造型**
-- 檔案：`Skins`、`Looks`、`skins/default.png`、`tools/skin.py`、測試
+- 檔案：`SkinLoader`、`LookResolver`、`skins/default.png`、`tools/skin.py`、測試
 - 內容：第 4.1 節；載入結果共用快取
 - 完成：測試涵蓋未填、檔案不存在、非 PNG、63×64、64×32、64×64、128×128、超過 1 MiB、`slim`；每種結果的 `Skin.isValid()` 都為真，退回時恰好一行警告，未填時沒有警告
 - 相依：A2
 
 **A5. 玩家造型實體 [Opus]**
-- 檔案：`NpcBody`、`HumanNpc`
+- 檔案：`NpcEntity`、`HumanNpc`
 - 內容：第 4.5 節全部規則
 - 遊戲內：內建造型、自訂皮膚、細手臂、手持物與名稱顯示正常；重新登入與走遠再回來仍正常；攻擊、爆炸、岩漿、推擠、礦車、`/kill @e`、tokaAnchor 生物清理都不影響；重啟後不殘留
 - 完成：確認 `geometryData` 為 `{}` 是否可用，並把結論更新到第 4.1 節
 - 相依：A4
 
 **A6. 動物與生物實體**
-- 檔案：`Species`、`CreatureNpc`、`Looks`、測試
+- 檔案：`Species`、`CreatureNpc`、`LookResolver`、測試
 - 排在第一階段的理由：直接繼承 `Entity`，不需處理皮膚與原版行為，難度低於 A5
 - 完成：測試允許清單每一項都能反查到編號且寬高大於零、不允許的名稱退回 `player`
 - 遊戲內：確認貓、狐狸、狼、羊、村民、馬的 `variant`、`color`、`baby`、`sitting`；拿小麥、骨頭、剪刀、染料、拴繩、鞍、命名牌、桶子點擊，物品不減少且不觸發原版行為；走遠再回來仍正常
@@ -515,7 +519,7 @@ npcs:
 - 相依：A5
 
 **A7. 擺放存檔**
-- 檔案：`Placements`、測試
+- 檔案：`PlacementStore`、測試
 - 完成：測試涵蓋存讀一致、檔案損壞保留記憶體內容、外部修改拒絕覆寫、自動編號、大寫拒絕、缺少角色包仍保留
 - 相依：A2
 
@@ -533,13 +537,13 @@ npcs:
 - 相依：A8
 
 **A10. 動作與條件登記表、公開事件**
-- 檔案：`Actions`、`Main` 的公開方法、測試
+- 檔案：`ActionRegistry`、`Main` 的公開方法、測試
 - 內容：第 6 節 API、`/npc actions`、`/npc pack check`
 - 完成：測試涵蓋格式、重複占用、同插件更新、插件停用移除、缺少必要參數、回呼丟例外；以反射加 lambda 呼叫成功
 - 相依：A2、A9
 
 **A11. 點擊與選單 [Opus]**
-- 檔案：`Clicks`、`Menus`
+- 檔案：`ClickListener`、`MenuController`
 - 內容：第 5 節
 - 完成：測試按鈕過濾、導覽分頁、點擊間隔、過期回覆
 - 遊戲內：電腦與觸控裝置都能開啟；非成員在他人領地內可開；隔離中的玩家不能開；走遠後按按鈕無效；停用提供者後按鈕消失
@@ -643,7 +647,7 @@ npcs:
 ### 第五階段：自訂模型
 
 **E1. 模型與資源包 [Opus]**
-- 檔案：`NpcPack`、`Packs`、`Looks`、新 `ModelNpc`、`docs/PACKS.md`、測試（資源包登記比照 tokaTrain 的 `TrainPacks.register` 與 `CarModel.register`）
+- 檔案：`NpcPack`、`PackRegistry`、`LookResolver`、新 `ModelNpc`、`docs/PACKS.md`、測試（資源包登記比照 tokaTrain 的 `TrainPacks.register` 與 `CarModel.register`）
 - 內容：`onLoad` 登記實體與資源包；第 4.4 節的退回順序
 - 完成：測試涵蓋未登記、缺資源包、資源包 `uuid` 重複；每種都退回可見外型並恰好一行警告；`/reload` 後新增的模型先退回並提示需重啟
 - 相依：A6、A8
