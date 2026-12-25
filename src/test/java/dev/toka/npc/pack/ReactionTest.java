@@ -29,9 +29,9 @@ public class ReactionTest {
 
     @Test public void showsTitleAndName() throws IOException {
         var pack = role("title: Baker\n");
-        assertEquals("§7[§6Baker§7]§ea", pack.display(""));
-        assertEquals("§7[§6Baker§7]§eMai", pack.display("Mai"));
-        assertEquals("a", role("").display(""));
+        assertEquals("§a[Baker§6-§aa§a]", pack.display(""));
+        assertEquals("§a[Baker§6-§aMai§a]", pack.display("Mai"));
+        assertEquals("§a[a§a]", role("").display(""));
     }
 
     @Test public void skipsWhatItCannotRead() throws IOException {

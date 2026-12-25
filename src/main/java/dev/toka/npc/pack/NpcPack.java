@@ -79,13 +79,13 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
     public String id() { return identity.id(); }
 
     /**
-     * How the role is shown above its head and in chat, like a player with a title.
+     * How the role is shown above its head and in chat: [title-name], as tokaDisplay writes a player in survival.
      *
      * @param renamed the name its placement gives, or empty for the name of the pack
      */
     public String display(String renamed) {
         String shown = renamed.isEmpty() ? name : renamed;
-        return title.isEmpty() ? shown : "§7[§6" + title + "§7]§e" + shown;
+        return "§a[" + (title.isEmpty() ? "" : title + "§6-§a") + shown + "§a]";
     }
 
     static Identity identity(Map<?, ?> data, String folder) {
