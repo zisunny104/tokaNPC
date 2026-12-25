@@ -111,7 +111,7 @@ when:
 
 需要 tokaRewards。獎勵的內容與次數在 tokaRewards 設定，角色只負責呼叫。
 
-1. **獎勵包**：手持麵包，執行 `/reward packitem bread 1` 並確認，建立 ID 為 `bread` 的獎勵包。數量可自訂。
+1. **獎勵包**：手持麵包，執行 `/reward packitem bread 1` 並確認，建立 ID 為 `bread` 的獎勵包。固定數量可直接改指令的數字；要每次隨機 3–6 個，建好後在 `/reward admin` 的「修改數量」填 `3-6`。
 2. **活動**：`/reward admin` → 建立活動：
 
    | 欄位 | 值 |
