@@ -22,8 +22,17 @@ public record Placement(String id, String pack, UUID packUuid, String world, dou
 
     int chunkZ() { return (int) Math.floor(z) >> 4; }
 
+    /** At another position or facing another way. Its patrol moves along by as much; one in another world leads nowhere and is dropped. */
     public Placement at(String world, double x, double y, double z, float yaw) {
-        return new Placement(id, pack, packUuid, world, x, y, z, yaw, hidden, name, when, whenText, extra);
+        var next = extra;
+        if (!path().isEmpty() && !world.equalsIgnoreCase(this.world)) {
+            next = new LinkedHashMap<>(extra);
+            next.remove("path");
+        } else if (!path().isEmpty() && (x != this.x || y != this.y || z != this.z)) {
+            next = new LinkedHashMap<>(extra);
+            next.put("path", path().stream().map(point -> Route.shifted(point, x - this.x, y - this.y, z - this.z)).toList());
+        }
+        return new Placement(id, pack, packUuid, world, x, y, z, yaw, hidden, name, when, whenText, next);
     }
 
     public Placement hidden(boolean value) {

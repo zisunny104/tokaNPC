@@ -73,6 +73,8 @@ msg:
   pathAdded: '§b已在 §a${0} §b的路線加一點'
   pathUndone: '§b已拿掉 §a${0} §b路線的最後一點'
   pathCleared: '§b已清除 §a${0} §b的路線'
+  pathMoved: '§7巡邏路線的 ${1} 個點已跟著平移，請用 /npc path ${0} list 確認。'
+  pathDropped: '§e換到別的世界，§a${0} §e原本的巡邏路線已清除，請重新設定。'
   pathHead: '§6${0} 的路線 §7（${1} 點，從擺放處出發）'
   pathRow: '§7${0}'
   placed: '§b已放置 §a${0}§b（${2}）於 §a${1}'

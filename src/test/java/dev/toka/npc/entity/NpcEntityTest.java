@@ -120,6 +120,18 @@ public class NpcEntityTest {
         behaves(entity);
     }
 
+    /** The core keeps a closed entity among the passengers, where it would be sent to everybody who sees the vehicle later. */
+    @Test public void aRoleLeavesItsSeatBeforeItIsClosed() {
+        for (boolean loaded : new boolean[]{true, false}) {
+            when(level.isChunkLoaded(anyInt(), anyInt())).thenReturn(loaded);
+            Entity vehicle = build("entity: pig"), driver = build("");
+            assertTrue(vehicle.mountEntity(driver));
+            driver.close();
+            assertTrue(vehicle.passengers.isEmpty());
+            assertNull(driver.riding);
+        }
+    }
+
     @Test public void aNameThatIsNeverShownIsNotSent() {
         assertEquals("", build("name-visible: never").getNameTag());
         assertEquals("", build("entity: cow\nname-visible: never").getNameTag());

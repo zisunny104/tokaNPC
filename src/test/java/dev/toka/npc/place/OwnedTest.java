@@ -50,6 +50,20 @@ public class OwnedTest {
         assertThrows(IllegalArgumentException.class, () -> owned.put(train, "a", "guard", at, Map.of("buttons", "nonsense")));
     }
 
+    @Test public void onlyTheOwnerIsToldAboutItsRoles() {
+        var told = new java.util.ArrayList<String>();
+        Plugin shop = mock(Plugin.class);
+        when(shop.getName()).thenReturn("tokaShop");
+        owned.watch(train, (key, entity) -> told.add(key + (entity == null ? " gone" : " here")));
+        owned.watch(shop, (key, entity) -> fail());
+        owned.tell("tokatrain:car-1", mock(cn.nukkit.entity.Entity.class));
+        owned.tell("tokatrain:car-1", null);
+        owned.tell("tokaportal:gate", null);
+        owned.drop(train);
+        owned.tell("tokatrain:car-1", null);
+        assertEquals(List.of("car-1 here", "car-1 gone"), told);
+    }
+
     @Test public void goesWithItsOwner() {
         owned.put(train, "a", "guard", at, null);
         assertEquals(List.of("tokatrain:a"), owned.drop(train));

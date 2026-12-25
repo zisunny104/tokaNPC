@@ -67,4 +67,9 @@ final class HumanNpc extends EntityHuman implements NpcEntity {
     @Override public void addEffect(Effect effect, EntityPotionEffectEvent.Cause cause) { }
 
     @Override public void kill() { }
+
+    @Override public void close() {
+        EntityRules.leave(this);
+        super.close();
+    }
 }

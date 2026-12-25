@@ -255,7 +255,9 @@ public final class NpcCommand extends Command {
     private void move(CommandSender sender, String[] args) {
         var one = placement(args);
         Spot spot = spot(sender, args, 2);
-        save(sender, one.at(spot.world(), spot.x(), spot.y(), spot.z(), args.length > 2 && spot.yaw() != null ? spot.yaw() : one.yaw()), "msg.moved");
+        var next = one.at(spot.world(), spot.x(), spot.y(), spot.z(), args.length > 2 && spot.yaw() != null ? spot.yaw() : one.yaw());
+        save(sender, next, "msg.moved");
+        if (!one.path().isEmpty()) sender.sendMessage(texts.text(next.path().isEmpty() ? "msg.pathDropped" : "msg.pathMoved", next.id(), next.path().size()));
     }
 
     /** /npc path <id> add [seconds] | undo | clear | list */

@@ -3,6 +3,7 @@ package dev.toka.npc.place;
 import cn.nukkit.entity.Entity;
 import cn.nukkit.event.EventHandler;
 import cn.nukkit.event.Listener;
+import cn.nukkit.event.entity.EntityDespawnEvent;
 import cn.nukkit.event.level.ChunkLoadEvent;
 import cn.nukkit.level.Level;
 import cn.nukkit.level.format.FullChunk;
@@ -18,6 +19,7 @@ import dev.toka.npc.util.WarnOnce;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,7 +28,10 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-/** Keeps exactly one entity for every placement that should be seen and whose chunk is loaded. Never loads a chunk. */
+/**
+ * Keeps exactly one entity for every role that should be seen and whose chunk is loaded. Never loads a chunk. A role that is
+ * there counts by where it is now, because it may have walked or ridden away from its spot; a missing one appears at its spot.
+ */
 public final class Spawner implements Listener {
     private final Plugin plugin;
     private final PackRegistry packs;
@@ -37,7 +42,9 @@ public final class Spawner implements Listener {
     private final Map<String, NpcEntity> live = new HashMap<>();
     private final Owned owned;
     private final WarnOnce warned = new WarnOnce();
-    private boolean queued;
+    /** The roles of other plugins that got or lost their entity since their owners were last told. */
+    private final Set<String> changed = new LinkedHashSet<>();
+    private boolean queued, telling;
 
     public Spawner(Plugin plugin, PackRegistry packs, PlacementStore placements, Texts texts, Consumer<Note> warn, Supplier<NameStyle> style, Owned owned) {
         this.plugin = plugin;
@@ -53,7 +60,7 @@ public final class Spawner implements Listener {
      * The IDs that should have an entity now.
      *
      * @param ready  whether the pack of a placement can be used
-     * @param loaded whether its chunk is loaded
+     * @param loaded whether the chunk it is in, or would appear in, is loaded
      */
     static Set<String> wanted(Collection<Placement> all, Predicate<Placement> ready, Predicate<Placement> loaded, Instant now) {
         var out = new TreeSet<String>();
@@ -82,15 +89,43 @@ public final class Spawner implements Listener {
 
     /** Closes what should not be there and spawns what is missing. */
     public void check() {
-        var wanted = wanted(placements.all(), this::ready, one -> chunk(one.world(), one.chunkX(), one.chunkZ()) != null, Instant.now());
+        var wanted = wanted(placements.all(), this::ready, one -> there(one.id()) || chunk(one.world(), one.chunkX(), one.chunkZ()) != null, Instant.now());
         for (var role : owned.all())
-            if (chunk(role.world(), role.chunkX(), role.chunkZ()) != null) wanted.add(role.id());
-        for (String id : List.copyOf(live.keySet())) {
-            if (!wanted.contains(id)) close(id);
-            else if (live.get(id).entity().closed) live.remove(id);
-        }
+            if (there(role.id()) || chunk(role.world(), role.chunkX(), role.chunkZ()) != null) wanted.add(role.id());
+        for (String id : List.copyOf(live.keySet()))
+            if (!wanted.contains(id) || !there(id)) close(id);
         for (String id : wanted) if (!live.containsKey(id)) spawn(id);
+        tell();
     }
+
+    /** Whether the entity of a role is in a loaded chunk, wherever that is. One whose vehicle is gone hangs in the air and does not count. */
+    private boolean there(String id) {
+        NpcEntity npc = live(id);
+        if (npc == null) return false;
+        Entity entity = npc.entity();
+        return (entity.riding == null || !entity.riding.closed)
+                && chunk(entity.getLevel().getFolderName(), entity.getChunkX(), entity.getChunkZ()) != null;
+    }
+
+    /** Tells the owners what became of their roles. What they change meanwhile is told a tick later, so it cannot go round in circles. */
+    private void tell() {
+        if (telling) return;
+        telling = true;
+        var now = List.copyOf(changed);
+        changed.clear();
+        for (String id : now) {
+            NpcEntity npc = live(id);
+            try {
+                owned.tell(id, npc == null ? null : npc.entity());
+            } catch (Exception | LinkageError failure) {
+                if (warned.first("tell:" + id + failure)) warn.accept(new Note("log.actionFailed", id, failure));
+            }
+        }
+        telling = false;
+        if (!changed.isEmpty()) checkSoon();
+    }
+
+    private void changed(String id) { if (id.contains(":")) changed.add(id); }
 
     private void spawn(String id) {
         Owned.Role role = owned.get(id);
@@ -120,6 +155,7 @@ public final class Spawner implements Listener {
             if (npc.entity().closed) return;
             live.put(id, npc);
             npc.entity().spawnToAll();
+            changed(id);
         } catch (RuntimeException | LinkageError failure) {
             NpcEntity npc = live.remove(id);
             if (npc != null) npc.entity().close();
@@ -132,7 +168,9 @@ public final class Spawner implements Listener {
 
     private void close(String id) {
         NpcEntity npc = live.remove(id);
-        if (npc != null) npc.entity().close();
+        if (npc == null) return;
+        npc.entity().close();
+        changed(id);
     }
 
     /** Builds one role again after its placement changed. */
@@ -179,11 +217,20 @@ public final class Spawner implements Listener {
 
     /** The chunk is not ready during the event, so the check comes a tick later, once for all chunks of that tick. */
     @EventHandler public void onChunkLoad(ChunkLoadEvent event) {
-        if (queued) return;
         String world = event.getLevel().getFolderName();
         int x = event.getChunk().getX(), z = event.getChunk().getZ();
         if (placements.all().stream().noneMatch(one -> one.chunkX() == x && one.chunkZ() == z && one.world().equalsIgnoreCase(world))
                 && owned.all().stream().noneMatch(one -> one.chunkX() == x && one.chunkZ() == z && one.world().equalsIgnoreCase(world))) return;
+        checkSoon();
+    }
+
+    /** Its chunk was unloaded, or something else closed it; what this class closes itself is no longer in the list by then. */
+    @EventHandler public void onDespawn(EntityDespawnEvent event) {
+        if (event.getEntity() instanceof NpcEntity npc && npc.role() != null && live.get(npc.role().id()) == npc) checkSoon();
+    }
+
+    private void checkSoon() {
+        if (queued) return;
         queued = true;
         plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
             queued = false;

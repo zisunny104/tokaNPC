@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
@@ -322,11 +323,22 @@ public final class Main extends PluginBase implements Listener {
         return true;
     }
 
-    /** The entity of a role of the caller, to seat it for example; null while its chunk is not loaded. */
+    /** The entity of a role of the caller, to seat it for example; null while it is not there. See watchRoles for when it changes. */
     public static Entity roleEntity(Plugin owner, String key) {
         NpcEntity npc = running().spawner.live(Owned.id(owner, key));
         return npc == null ? null : npc.entity();
     }
+
+    /**
+     * Tells the caller whenever one of its roles gets an entity or loses it, for example to seat it again. A role keeps its
+     * entity while it walks or rides, also far from its spot. It loses it when the chunk it is in is unloaded, and appears at its
+     * spot again once that is loaded; settings that are read again and placeRole give it a new entity. Call this before placeRole.
+     *
+     * @param watcher runs on the server thread with the key of the role and its new entity, or null when it has none now; it
+     *                replaces the one given before. Null stops it, and so does disabling the caller. Nothing is told when
+     *                tokaNPC itself stops.
+     */
+    public static void watchRoles(Plugin owner, BiConsumer<String, Entity> watcher) { running().owned.watch(owner, watcher); }
 
     /** Lets any role that is there say a line to one player, under its name. */
     public static boolean say(String npcId, Player player, String line) {

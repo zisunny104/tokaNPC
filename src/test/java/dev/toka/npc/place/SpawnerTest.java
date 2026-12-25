@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -28,6 +29,48 @@ public class SpawnerTest {
         Entity entity = mock(Entity.class, withSettings().extraInterfaces(NpcEntity.class));
         when(((NpcEntity) entity).role()).thenReturn(role);
         return entity;
+    }
+
+    /** A driver far from its spot stays while its own chunk is loaded, and its owner hears when it is gone. */
+    @Test public void aRoleCountsByWhereItIsNow() throws Exception {
+        var level = mock(Level.class);
+        when(level.getFolderName()).thenReturn("world");
+        var chunk = mock(BaseFullChunk.class);
+        when(chunk.getProvider()).thenReturn(mock(LevelProvider.class));
+        when(level.getChunkIfLoaded(50, 50)).thenReturn(chunk);
+        var server = mock(Server.class);
+        when(server.getLevelByName("world")).thenReturn(level);
+        var plugin = mock(Plugin.class);
+        when(plugin.getServer()).thenReturn(server);
+        when(plugin.getName()).thenReturn("tokaTrain");
+        var packs = mock(PackRegistry.class);
+        NpcPack pack = NpcPackTest.parse(NpcPackTest.HEAD);
+        when(packs.variant(any(), any(), any())).thenReturn(new PackRegistry.Loaded(pack, null, List.of(), Map.of()));
+        var owned = new Owned(packs, () -> java.time.ZoneOffset.UTC);
+        var told = new ArrayList<String>();
+        owned.watch(plugin, (key, entity) -> told.add(key + " " + entity));
+        String id = owned.put(plugin, "driver", "demo", new cn.nukkit.level.Location(0, 64, 0, 0, 0, level), null);
+        var spawner = new Spawner(plugin, packs, mock(PlacementStore.class), mock(Texts.class), note -> fail(note.toString()), () -> dev.toka.npc.util.NameStyle.DEFAULT, owned);
+
+        Entity driver = entity(new NpcEntity.Role(id, pack, null, "Driver", ""));
+        when(((NpcEntity) driver).entity()).thenReturn(driver);
+        when(driver.getLevel()).thenReturn(level);
+        when(driver.getChunkX()).thenReturn(50);
+        when(driver.getChunkZ()).thenReturn(50);
+        var field = Spawner.class.getDeclaredField("live");
+        field.setAccessible(true);
+        ((Map<String, NpcEntity>) field.get(spawner)).put(id, (NpcEntity) driver);
+
+        spawner.check();
+        assertSame(driver, spawner.live(id));
+        verify(driver, never()).close();
+        assertTrue(told.isEmpty());
+
+        when(level.getChunkIfLoaded(50, 50)).thenReturn(null);
+        spawner.check();
+        verify(driver).close();
+        assertNull(spawner.live(id));
+        assertEquals(List.of("driver null"), told);
     }
 
     /** A role that cannot be built takes away what is left of itself, not the other roles in its chunk. */

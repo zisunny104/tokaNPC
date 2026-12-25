@@ -49,6 +49,18 @@ final class Route {
         return row;
     }
 
+    /** A row of npcs.yml moved by as much; what is not a point stays as it is. */
+    static Object shifted(Object row, double dx, double dy, double dz) {
+        if (read(List.of(row)).isEmpty()) return row;
+        var next = new LinkedHashMap<Object, Object>((Map<?, ?>) row);
+        next.put("x", moved(next.get("x"), dx));
+        next.put("y", moved(next.get("y"), dy));
+        next.put("z", moved(next.get("z"), dz));
+        return next;
+    }
+
+    private static double moved(Object value, double by) { return Math.round((((Number) value).doubleValue() + by) * 100) / 100.0; }
+
     /** Where the next step would lead, as x, y, z, yaw; null while standing at a point. Does not move. */
     double[] ahead() {
         if (waiting > 0) return null;

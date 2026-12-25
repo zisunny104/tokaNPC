@@ -20,6 +20,16 @@ public class RouteTest {
         assertEquals(180, back[3], 1e-9);
     }
 
+    @Test public void aRouteMovesWithItsPlacement() {
+        var one = PlacementStoreTest.one("baker-1").routed(new double[]{121.5, 64, -33.5, 3}, false);
+        var moved = one.at("Chuklok", one.x() + 10.25, one.y() + 1, one.z(), 0);
+        assertEquals(List.of(new Route.Point(131.75, 65, -33.5, 3)), Route.read(moved.path()));
+        assertEquals(one.path(), one.at(one.world(), one.x(), one.y(), one.z(), 45).path());
+        assertTrue(one.at("other", 0, 64, 0, 0).path().isEmpty());
+        assertFalse(one.at("other", 0, 64, 0, 0).extra().containsKey("path"));
+        assertEquals("nonsense", Route.shifted("nonsense", 1, 1, 1));
+    }
+
     @Test public void readsWhatItWrites() {
         var point = new Route.Point(1, 2, 3, 4);
         assertEquals(List.of(point), Route.read(List.of(Route.write(point), "nonsense", Map.of("x", 1))));

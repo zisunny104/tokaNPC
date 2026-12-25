@@ -35,6 +35,17 @@ final class EntityRules {
         return false;
     }
 
+    /** Off its seat before it is closed: the core leaves a closed entity among the passengers, and clients go on drawing it. */
+    static void leave(Entity entity) {
+        Entity vehicle = entity.riding;
+        if (entity.closed || vehicle == null) return;
+        // The core puts the entity where the vehicle is, which must not load a chunk again.
+        if (!vehicle.closed && vehicle.getLevel().isChunkLoaded(vehicle.getChunkX(), vehicle.getChunkZ())) vehicle.dismountEntity(entity);
+        // Another plugin may have refused the exit.
+        vehicle.passengers.remove(entity);
+        entity.riding = null;
+    }
+
     /** A hit by a player counts as a click and passes the same checks of other plugins. Always false: nothing is hurt. */
     static boolean hit(Entity entity, EntityDamageEvent source) {
         if (!entity.closed && !source.isCancelled() && source.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK

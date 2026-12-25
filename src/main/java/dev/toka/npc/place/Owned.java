@@ -1,11 +1,13 @@
 package dev.toka.npc.place;
 
+import cn.nukkit.entity.Entity;
 import cn.nukkit.level.Location;
 import cn.nukkit.plugin.Plugin;
 import dev.toka.npc.pack.PackRegistry;
 
 import java.time.ZoneId;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -13,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -36,6 +39,8 @@ public final class Owned {
     private final PackRegistry packs;
     private final Supplier<ZoneId> zone;
     private final Map<String, Role> roles = new TreeMap<>();
+    /** By the part of the IDs before the colon. */
+    private final Map<String, BiConsumer<String, Entity>> watchers = new HashMap<>();
 
     public Owned(PackRegistry packs, Supplier<ZoneId> zone) {
         this.packs = packs;
@@ -45,7 +50,22 @@ public final class Owned {
     public static String id(Plugin owner, String key) {
         Objects.requireNonNull(owner, "owner");
         if (key == null || !key.matches("[a-z0-9][a-z0-9-]{0,39}")) throw new IllegalArgumentException("Invalid key: " + key);
-        return owner.getName().toLowerCase(Locale.ROOT) + ":" + key;
+        return prefix(owner) + ":" + key;
+    }
+
+    private static String prefix(Plugin owner) { return owner.getName().toLowerCase(Locale.ROOT); }
+
+    /** @param watcher gets the key and the new entity of a role of this owner, or null when it has none now; null stops it */
+    public void watch(Plugin owner, BiConsumer<String, Entity> watcher) {
+        if (watcher == null) watchers.remove(prefix(owner));
+        else watchers.put(prefix(owner), watcher);
+    }
+
+    /** Tells the owner of a role about its entity; may throw whatever the owner throws. */
+    void tell(String id, Entity entity) {
+        int colon = id.indexOf(':');
+        var watcher = watchers.get(id.substring(0, colon));
+        if (watcher != null) watcher.accept(id.substring(colon + 1), entity);
     }
 
     /** Adds or replaces a role. Throws IllegalArgumentException when the pack or an override cannot be used. */
@@ -74,6 +94,7 @@ public final class Owned {
     public List<String> drop(Plugin owner) {
         var gone = roles.values().stream().filter(role -> role.owner().equals(owner.getName())).map(Role::id).toList();
         gone.forEach(roles::remove);
+        watchers.remove(prefix(owner));
         return gone;
     }
 

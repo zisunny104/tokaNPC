@@ -73,6 +73,8 @@ msg:
   pathAdded: '§bPoint added to the route of §a${0}'
   pathUndone: '§bLast point removed from §a${0}'
   pathCleared: '§bRoute of §a${0} §bcleared'
+  pathMoved: '§7The ${1} points of its route moved along; check them with /npc path ${0} list.'
+  pathDropped: '§a${0} §eis in another world now, so its route was cleared. Please set a new one.'
   pathHead: '§6Route of ${0} §7(${1} points, from where it is placed)'
   pathRow: '§7${0}'
   placed: '§bPlaced §a${0}§b (${2}) at §a${1}'
