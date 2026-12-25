@@ -33,7 +33,7 @@ help:
 
 menu:
   use: 對話
-  say: '${0}§r：${1}'
+  say: '${0}§8>>§3${1}'
   back: 返回
   unavailable: '§e目前無法使用。'
   expired: '§e選單已失效，請再點一次角色。'

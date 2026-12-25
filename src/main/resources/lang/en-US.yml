@@ -33,7 +33,7 @@ help:
 
 menu:
   use: Talk
-  say: '${0}§r: ${1}'
+  say: '${0}§8>>§3${1}'
   back: Back
   unavailable: '§eNot available right now.'
   expired: '§eThis menu has expired. Click the role again.'
