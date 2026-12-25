@@ -53,6 +53,7 @@ public final class Reactor implements Listener {
         var roles = new HashSet<String>();
         for (var npc : spawner.present()) {
             if (!walker.walking(npc.entity())) Poses.apply(npc, clock.instant());
+            walker.patrol(npc.entity(), spawner.route(npc.role().id()));
             idle(npc);
             if (npc.role().pack().reactions().stream().noneMatch(one -> one.on().equals("near"))) continue;
             Entity entity = npc.entity();
@@ -108,7 +109,7 @@ public final class Reactor implements Listener {
     }
 
     /** Whether a role is walking, so that nothing else turns it meanwhile. */
-    public boolean busy(NpcEntity npc) { return walker.walking(npc.entity()); }
+    public boolean busy(NpcEntity npc) { return walker.moving(npc.entity()); }
 
     /** Moves the walking roles; every tick. */
     public void step() { walker.step(); }

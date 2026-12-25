@@ -1,5 +1,8 @@
 package dev.toka.npc.place;
 
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import dev.toka.npc.pack.NpcPack;
 import dev.toka.npc.util.Schedule;
 
@@ -34,6 +37,27 @@ public record Placement(String id, String pack, UUID packUuid, String world, dou
     public Placement packed(NpcPack value) {
         return new Placement(id, value.id(), value.identity().uuid(), world, x, y, z, yaw, hidden, name, when, whenText, extra);
     }
+
+    /** The points of its patrol, as npcs.yml keeps them. */
+    public List<?> path() { return extra.get("path") instanceof List<?> points ? points : List.of(); }
+
+    /**
+     * A copy with one more point, or without the last one, or with none.
+     *
+     * @param point x, y, z and seconds to wait; null takes points away
+     */
+    public Placement routed(double[] point, boolean all) {
+        var points = new ArrayList<Object>(path());
+        if (point != null) points.add(Route.write(new Route.Point(point[0], point[1], point[2], (int) point[3])));
+        else if (all) points.clear();
+        else if (!points.isEmpty()) points.remove(points.size() - 1);
+        var next = new LinkedHashMap<>(extra);
+        if (points.isEmpty()) next.remove("path");
+        else next.put("path", points);
+        return new Placement(id, pack, packUuid, world, x, y, z, yaw, hidden, name, when, whenText, next);
+    }
+
+    public static int maxPoints() { return Route.MAX_POINTS; }
 
     public Placement during(Schedule rule) {
         return new Placement(id, pack, packUuid, world, x, y, z, yaw, hidden, name, rule, rule.source(), extra);

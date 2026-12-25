@@ -158,6 +158,16 @@ public final class Spawner implements Listener {
         return placement == null ? 0 : placement.yaw();
     }
 
+    /** The patrol of a placed role with its home first; empty when it stands still. */
+    List<Route.Point> route(String id) {
+        Placement placement = placements.get(id);
+        if (placement == null) return List.of();
+        var points = Route.read(placement.extra().get("path"));
+        if (points.isEmpty()) return List.of();
+        points.add(0, new Route.Point(placement.x(), placement.y(), placement.z(), 0));
+        return points;
+    }
+
     /** The entity of a role, or null while it is not there. */
     public NpcEntity live(String id) {
         NpcEntity npc = live.get(id);

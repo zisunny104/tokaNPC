@@ -141,6 +141,7 @@ public final class NpcCommand extends Command {
                 save(sender, one.packed(pack(args, 2).pack()), "msg.packSet");
             }
             case "time" -> time(sender, args);
+            case "path" -> path(sender, args);
             case "tp" -> {
                 var one = placement(args);
                 player(sender).teleport(new Location(one.x(), one.y(), one.z(), player(sender).yaw, 0, level(one.world())));
@@ -255,6 +256,28 @@ public final class NpcCommand extends Command {
         var one = placement(args);
         Spot spot = spot(sender, args, 2);
         save(sender, one.at(spot.world(), spot.x(), spot.y(), spot.z(), args.length > 2 && spot.yaw() != null ? spot.yaw() : one.yaw()), "msg.moved");
+    }
+
+    /** /npc path <id> add [seconds] | undo | clear | list */
+    private void path(CommandSender sender, String[] args) {
+        var one = placement(args);
+        String step = need(args, 2).toLowerCase(Locale.ROOT);
+        switch (step) {
+            case "add" -> {
+                Player player = player(sender);
+                if (!player.getLevel().getFolderName().equalsIgnoreCase(one.world())) throw new Note.Refused("err.pathWorld", one.world());
+                if (one.path().size() >= Placement.maxPoints()) throw new Note.Refused("err.pathFull", Placement.maxPoints());
+                int wait = args.length > 3 ? (int) Math.min(3600, number(args[3])) : 0;
+                save(sender, one.routed(new double[]{round(player.x), round(player.y), round(player.z), Math.max(0, wait)}, false), "msg.pathAdded");
+            }
+            case "undo" -> save(sender, one.routed(null, false), "msg.pathUndone");
+            case "clear" -> save(sender, one.routed(null, true), "msg.pathCleared");
+            case "list" -> {
+                sender.sendMessage(texts.text("msg.pathHead", one.id(), one.path().size()));
+                for (Object point : one.path()) sender.sendMessage(texts.text("msg.pathRow", point));
+            }
+            default -> throw new Note.Refused("err.usage");
+        }
     }
 
     private void remove(CommandSender sender, String[] args) {

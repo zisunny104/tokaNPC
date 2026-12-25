@@ -25,6 +25,7 @@ help:
     - 'admin|§e/npc show|hide <編號> §7- 顯示或隱藏'
     - 'admin|§e/npc name <編號> <名稱|-> §7- 覆寫名稱，- 還原'
     - 'admin|§e/npc time <編號> <開始|-> <結束|-> §7- 出現期間，如 2027-01-01 或 2027-01-01T18:00'
+    - 'admin|§e/npc path <編號> add [停秒數]|undo|clear|list §7- 巡邏路線，add 加入腳下這一點'
     - 'admin|§e/npc remove <編號> [confirm] §7- 移除'
     - 'admin|§e/npc pack list|reload §7- 角色包清單、重新安裝與讀取'
     - 'admin|§e/npc pack check <角色包> §7- 檢查外型與按鈕'
@@ -69,6 +70,11 @@ time:
 
 # ${0}＝編號、${1}＝位置、${2}＝角色包
 msg:
+  pathAdded: '§b已在 §a${0} §b的路線加一點'
+  pathUndone: '§b已拿掉 §a${0} §b路線的最後一點'
+  pathCleared: '§b已清除 §a${0} §b的路線'
+  pathHead: '§6${0} 的路線 §7（${1} 點，從擺放處出發）'
+  pathRow: '§7${0}'
   placed: '§b已放置 §a${0}§b（${2}）於 §a${1}'
   placedHint: '§7潛行點角色，或輸入 /npc edit ${0} 可以調整。'
   moved: '§b已將 §a${0} §b移到 §a${1}'
@@ -165,6 +171,8 @@ warn:
   keptOld: '沿用先前載入的 ${0} 版'
 
 err:
+  pathWorld: '§c路線要和角色在同一個世界：${0}'
+  pathFull: '§c路線最多 ${0} 點'
   permission: '§c權限不足。'
   usage: '§e用法請見 /npc help'
   player: '§e請在遊戲內使用，或加上 at <世界> <x> <y> <z>'

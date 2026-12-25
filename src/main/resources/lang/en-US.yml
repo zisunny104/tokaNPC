@@ -25,6 +25,7 @@ help:
     - 'admin|§e/npc show|hide <id> §7- Show or hide'
     - 'admin|§e/npc name <id> <name|-> §7- Override the name, - restores it'
     - 'admin|§e/npc time <id> <from|-> <until|-> §7- When it is there, like 2027-01-01 or 2027-01-01T18:00'
+    - 'admin|§e/npc path <id> add [seconds]|undo|clear|list §7- patrol route; add takes the point at your feet'
     - 'admin|§e/npc remove <id> [confirm] §7- Remove'
     - 'admin|§e/npc pack list|reload §7- List packs, install and read them again'
     - 'admin|§e/npc pack check <pack> §7- Check appearance and buttons'
@@ -69,6 +70,11 @@ time:
 
 # ${0} = ID, ${1} = position, ${2} = pack
 msg:
+  pathAdded: '§bPoint added to the route of §a${0}'
+  pathUndone: '§bLast point removed from §a${0}'
+  pathCleared: '§bRoute of §a${0} §bcleared'
+  pathHead: '§6Route of ${0} §7(${1} points, from where it is placed)'
+  pathRow: '§7${0}'
   placed: '§bPlaced §a${0}§b (${2}) at §a${1}'
   placedHint: '§7Sneak and click the role, or use /npc edit ${0}, to adjust it.'
   moved: '§bMoved §a${0} §bto §a${1}'
@@ -165,6 +171,8 @@ warn:
   keptOld: 'keeping version ${0} that was loaded before'
 
 err:
+  pathWorld: '§cThe route must be in the world of the role: ${0}'
+  pathFull: '§cA route has at most ${0} points'
   permission: '§cNo permission.'
   usage: '§eSee /npc help'
   player: '§eUse this in the game, or add at <world> <x> <y> <z>'

@@ -47,6 +47,8 @@ final class Completion {
         out.put("packSet", form(word("action", "TokaNpcPackSet", "pack-set"), id, pack));
         out.put("time", form(word("action", "TokaNpcTime", "time"), id, CommandParameter.newType("from", CommandParamType.STRING),
                 CommandParameter.newType("until", CommandParamType.STRING)));
+        out.put("path", form(word("action", "TokaNpcPath", "path"), id, word("step", "TokaNpcPathDo", "add", "undo", "clear", "list"),
+                CommandParameter.newType("seconds", true, CommandParamType.INT)));
         var packAction = word("action", "TokaNpcPacks", "pack");
         out.put("pack", form(packAction, word("step", "TokaNpcPacksDo", "list", "reload")));
         out.put("packCheck", form(packAction, word("step", "TokaNpcPacksCheck", "check"), pack));
