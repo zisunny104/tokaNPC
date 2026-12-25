@@ -82,6 +82,25 @@ when:
 
 tokaRewards 的活動週期增加 `window`（A14）：`times` 裡每個時段各可領 `limit` 次，錯過不補。原本的 `once`、`daily` 不變。
 
+## 2.9 姿勢與動作（尚未實作，排在走動之前）
+
+| 種類 | 意思 |
+| --- | --- |
+| 長期姿勢 `poses` | 一直維持；每條可加 `when`，多條符合時取第一條 |
+| 觸發動作 `reactions` | `on: near\|click\|success\|refused` 時做一次，有 `cooldown`，做完回到長期姿勢 |
+
+```yaml
+poses:
+  - do: sleep
+    when: {times: ['22:00-06:00']}
+  - do: sneak
+reactions:
+  - {on: near, do: wave, cooldown: 30s}
+  - {on: success, do: clap}
+```
+
+姿勢以名稱登記（蹲、坐、睡、揮手、表情、原版動畫），新增一種不改角色包格式；不支援該外型的姿勢忽略並警告一行。核心有 `EmotePacket`、`AnimateEntityPacket`、`AnimatePacket`、`EntityEventPacket`；客戶端實際表現需遊戲內確認。
+
 ## 3. 角色包
 
 ZIP 放 `plugins/tokaNPC/npcs/`，重啟或 `/npc pack reload` 時安裝。規則比照 tokaTrain 的 `PackInstaller`：
@@ -586,6 +605,18 @@ npcs:
 - 檔案：`README.md`、`docs/PACKS.md`（角色包製作）、`docs/API.md`
 - 完成：依文件從零做出一個動物角色包並放置成功；不寫版本沿革
 - 相依：A13、A15
+
+### 第二階段之前：姿勢與動作
+
+**P1. 長期姿勢**
+- 內容：第 2.9 節 `poses`、蹲與睡與坐、時間規則切換
+- 完成：解析與挑選有測試；遊戲內確認各姿勢與換回站立
+- 相依：A8
+
+**P2. 觸發動作**
+- 內容：`reactions` 四種觸發、冷卻、揮手與表情
+- 完成：觸發與冷卻有測試；遊戲內確認只在該觸發時播放
+- 相依：P1、A11
 
 ### 第二階段：走動
 
