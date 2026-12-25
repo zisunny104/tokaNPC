@@ -21,15 +21,18 @@
 
 | 類別（`dev.toka.npc`） | 職責 |
 | --- | --- |
-| `Main` | 啟動、指令、公開靜態 API |
+| `Main` | 啟動、設定、公開靜態 API |
+| `NpcCommand`、`Completion` | 指令、Tab 補全 |
 | `PackInstaller`、`Packs`、`NpcPack` | ZIP 安裝、讀取、驗證 |
-| `Looks`、`Skins`、`Species` | 外型判定與退回、皮膚讀取、生物表 |
+| `Schedule` | 時間規則 |
+| `Looks`、`Look`、`Skins`、`Species` | 外型判定與退回、判定結果、皮膚讀取、生物表 |
 | `HumanNpc`、`CreatureNpc`、`NpcBody` | 兩種實體與共同介面 |
-| `Placements`、`Spawner` | 擺放存檔、依區塊生成與補回 |
+| `Placements`、`Placement`、`Spawner` | 擺放存檔、依區塊生成與補回 |
 | `Actions` | 動作登記表 |
-| `Clicks`、`Menus` | 點擊事件、選單 |
+| `Clicks`、`Menus`、`NpcClickEvent` | 點擊、選單、公開事件 |
+| `Note`、`WarnOnce`、`Yamls` | 可翻譯的提示、同一原因只記一次、YAML 讀寫 |
 | `Walker`、`WalkPath` | 走動（第二階段） |
-| `Completion`、`AdminWindow` | Tab 補全、管理視窗 |
+| `AdminWindow` | 管理視窗（A15） |
 
 專案設定比照 tokaSigns 的 `pom.xml`（Java 21、JUnit 4、shade 重新定位 tokaI18n 與 SnakeYAML），不需要 tokaStorage。`plugin.yml` 使用 `load: POSTWORLD`，只宣告權限；指令在程式內註冊。授權 GPL-3.0。
 
@@ -52,7 +55,7 @@
 
 | 角色 | 組法 |
 | --- | --- |
-| 麵包師傅 | 說話按鈕 + `rewards.claim`，活動週期用時段 |
+| 麵包師傅 | 說話按鈕 + `rewards.claim`，活動為每日一次、無限期 |
 | 導覽員 | 說話按鈕 + `portal.point` |
 | 櫃台 | `regions.household`、`shop.open` |
 | 節慶角色 | 任一角色包 + 擺放的 `when` 設日期區間 + 限定活動 |
@@ -71,7 +74,9 @@ when:
   zone: Asia/Taipei                    # 省略時用插件設定
 ```
 
-tokaRewards 的活動週期增加 `window`：`times` 裡每個時段各可領 `limit` 次，錯過不補。原本的 `once`、`daily` 不變。
+`from`、`until` 可只寫日期，或省略時區（用規則的時區）；`times` 的結束可寫 `24:00`，時段重疊、未知欄位都視為錯誤。按鈕的 `when` 含未知欄位時隱藏該按鈕，其他錯誤整包不載入；擺放的 `when` 有錯時保留資料但不出現。
+
+tokaRewards 的活動週期增加 `window`（A14）：`times` 裡每個時段各可領 `limit` 次，錯過不補。原本的 `once`、`daily` 不變。
 
 ## 3. 角色包
 
@@ -127,7 +132,7 @@ baker/
 | `permission` | 否 | 沒有此權限時隱藏 |
 | `when` | 否 | 時間規則（第 2.1 節），不符合時隱藏 |
 
-角色層級的未知欄位記警告後忽略。按鈕內的未知欄位、或 `require` 指到沒註冊的條件，該按鈕隱藏：寧可不顯示，也不能在少了限制的情況下顯示。動作是否存在不在載入時判斷，因為提供動作的插件可能較晚啟用；開選單時才判斷。
+角色層級的未知欄位記警告後忽略。按鈕內的未知欄位、或 `require` 指到沒註冊的條件，該按鈕隱藏：寧可不顯示，也不能在少了限制的情況下顯示。動作是否存在不在載入時判斷，因為提供動作的插件可能較晚啟用；開選單時才判斷。沒有可用按鈕時，招呼語以聊天訊息顯示，不開視窗。
 
 ### 錯誤處理
 
@@ -377,6 +382,7 @@ npcs:
 | 設定 | 預設 | 說明 |
 | --- | --- | --- |
 | `language` | `zh-TW` | 語系 |
+| `timezone` | `Asia/Taipei` | 時間規則未寫時區時使用 |
 | `max-npcs` | `100` | 擺放上限 |
 | `look-radius` | `5` | 轉頭看玩家的距離 |
 | `menu-distance` | `8` | 選單回覆時允許的距離 |
@@ -391,9 +397,9 @@ npcs:
 | `/npc help [頁碼]` | 說明，每頁六項 |
 | `/npc admin` | 管理視窗 |
 | `/npc list [頁碼]`、`info <編號>` | 清單、單一資料與按鈕狀態 |
-| `/npc place <角色包> [編號]` | 放在腳下，面向自己的方向；未填編號時自動編號 |
-| `/npc move <編號>` | 移到腳下 |
-| `/npc turn <編號>` | 轉向自己目前面向的方向 |
+| `/npc place <角色包> [編號] [at <世界> <x> <y> <z> [面向]]` | 放在腳下並面向自己的方向，或放在指定位置；未填編號時自動編號 |
+| `/npc move <編號> [at <世界> <x> <y> <z> [面向]]` | 移到腳下或指定位置，未填面向時不變 |
+| `/npc turn <編號> [面向]` | 轉向自己目前面向的方向，或指定角度 |
 | `/npc remove <編號> [confirm]` | 移除；未加 `confirm` 只提示 |
 | `/npc show\|hide <編號>` | 顯示、隱藏 |
 | `/npc name <編號> <名稱\|->` | 覆寫名稱，`-` 還原 |
@@ -416,7 +422,7 @@ npcs:
 - 角色包與擺放編號使用動態清單，全部小寫；清單為空時改用一般文字參數。
 - 同一個 `CommandEnum` 名稱只能對應一組字詞，因此每種寫法各用不同名稱。
 - 整份 `Map` 先建好再一次 `setCommandParameters`，之後對在線玩家 `sendCommandData()`。內容沒變就不重送。
-- 後台可執行不需要位置的指令。
+- 後台可執行不需要位置的指令；`place`、`move` 加 `at`、`turn` 加角度後也可由後台執行。
 
 ## 9. 生命週期與效能
 
@@ -466,7 +472,7 @@ npcs:
 
 ## 12. 任務清單
 
-標示 **[Opus]** 的較難，建議用 Opus；其餘可用較小的模型。每個插件任務都要通過 `build.ps1`（含單元測試），並確認 jar 內有 `internal/i18n`。部署與重啟須先取得使用者同意，遊戲內測試可累積數項一起做。
+標示 **[Opus]** 的較難，建議用 Opus；其餘可用較小的模型。每個插件任務都要通過 `build.ps1`（含單元測試），並確認 jar 內有 `internal/i18n`。部署與重啟須先取得使用者同意，遊戲內測試可累積數項一起做，項目見 `TESTING.md`。
 
 ### 第一階段：站定角色、選單、動作
 
@@ -494,7 +500,7 @@ npcs:
 - 相依：A2
 
 **A5. 玩家造型實體 [Opus]**
-- 檔案：`NpcBody`、`HumanNpc`、臨時的 `/npc test <角色包>`（不存檔）
+- 檔案：`NpcBody`、`HumanNpc`
 - 內容：第 4.5 節全部規則
 - 遊戲內：內建造型、自訂皮膚、細手臂、手持物與名稱顯示正常；重新登入與走遠再回來仍正常；攻擊、爆炸、岩漿、推擠、礦車、`/kill @e`、tokaAnchor 生物清理都不影響；重啟後不殘留
 - 完成：確認 `geometryData` 為 `{}` 是否可用，並把結論更新到第 4.1 節
@@ -516,12 +522,12 @@ npcs:
 **A8. 生成與補回 [Opus]**
 - 檔案：`Spawner`
 - 內容：第 9 節的生命週期、轉頭、出現期間
-- 完成：把「哪些該出現」寫成純函式並測試；移除 `/npc test`
+- 完成：把「哪些該出現」寫成純函式並測試
 - 遊戲內：遠離再返回、重啟、`/reload`、世界卸載再載入後，每個編號恰好一個
 - 相依：A5、A6、A7
 
 **A9. 擺放指令與補全**
-- 檔案：`Main`、`Completion`、語系檔
+- 檔案：`NpcCommand`、`Completion`、語系檔
 - 內容：第 8 節除 `admin`、`actions`、`pack check` 與 `path` 以外的指令
 - 完成：測試所有補全字詞為小寫、同名清單內容一致；遊戲內逐一補全並執行；一般玩家不能使用管理指令
 - 相依：A8
@@ -541,18 +547,19 @@ npcs:
 
 **A12. tokaRewards 動作**
 - 檔案：tokaRewards 的新 `NpcLink`、`Campaigns`（`activity`、`claim` 改為 package-private）、`Main`、`plugin.yml` 的 `softdepend`、語系檔、測試
-- 內容：`rewards.claim`、`rewards.activity`、`rewards.menu`；`available` 只檢查權限、活動存在與開放中，不查詢次數
+- 內容：`rewards.claim`、`rewards.activity`、`rewards.menu`；`available` 只檢查權限、活動存在與開放中，不查詢次數。活動的 `end` 留空表示無限期
 - 完成：既有測試通過；沒有 tokaNPC 時啟動無警告；不能領時顯示原因
 - 相依：A10
 
 **A13. 麵包師傅範例包**
-- 檔案：`packs/baker/`（`npc.yml`、原創 `skin.png`）、`README.md` 的設定步驟、`build.ps1` 產生 ZIP
-- 伺服器設定（由管理員在 `/reward admin` 建立）：獎勵包 `bread`（`minecraft:bread`，數量自訂）；活動 `baker_bread`，`period: daily`、`limit: 1`、結束時間設為很久以後
+- 檔案：`packs/baker/`（`npc.yml`、原創 `skin.png`）、`README.md` 的設定步驟、`tools/pack.ps1`（由 `build.ps1` 呼叫）產生 ZIP
+- 伺服器設定（由管理員在 `/reward admin` 建立）：獎勵包 `bread`（`minecraft:bread`，數量自訂）；活動 `baker_bread`，`period: daily`、`limit: 1`、結束時間留空（無限期）
 - 遊戲內：領取成功；當天第二次被拒；隔日可再領；背包滿時進待領獎勵；停用活動後按鈕消失
+- 擺放：和治城主島西南角的麵包坊，座標確認後可由後台以 `/npc place baker baker-1 at …` 放置
 - 相依：A3、A11、A12
 
 **A14. 時間規則與時段領取 [Opus]**
-- 檔案：`Schedule`（無相依的單一類別，tokaRewards 與 tokaNPC 各放一份相同原始碼與測試）；tokaRewards 的 `Catalog`、`CatalogStore`、`Campaigns` 編輯視窗、`docs/ACTIVITIES.md`；tokaNPC 的按鈕與擺放 `when`
+- 檔案：`Schedule`（無相依的單一類別，tokaRewards 與 tokaNPC 各放一份相同原始碼與測試；tokaNPC 這一側已完成）；tokaRewards 的 `Catalog`、`CatalogStore`、`Campaigns` 編輯視窗、`docs/ACTIVITIES.md`
 - 內容：第 2.1 節格式；活動 `period: window`；清除過期的時段計數；顯示下一個可領時間
 - 完成：測試涵蓋時段邊界、跨午夜、星期、時區、重疊時段拒絕、舊活動設定不變
 - 相依：A8、A12
@@ -643,4 +650,4 @@ npcs:
 
 ### 建議順序
 
-A1 → A2 → A3、A4、A7 → A5 → A6 → A8 → A9 → A10 → A11 → A12 → A13，到此可在伺服器上領麵包（每天一次）。接著 A14、A15、A16、A17，再依需要進行 B、C、D、E。
+A1 → A2 → A3、A4、A7 → A5 → A6 → A8 → A9 → A10 → A11 → A12 → A13，到此可在伺服器上領麵包（每天一次）。A1 至 A13 的程式與自動測試已完成，遊戲內確認未做。接著 A14、A15、A16、A17，再依需要進行 B、C、D、E。
