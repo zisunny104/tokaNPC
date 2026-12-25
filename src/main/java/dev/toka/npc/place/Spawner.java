@@ -88,7 +88,7 @@ public final class Spawner implements Listener {
         FullChunk chunk = chunk(placement);
         PackRegistry.Loaded loaded = pack(placement);
         if (chunk == null || loaded == null) return;
-        String name = placement.name().isEmpty() ? loaded.pack().name() : placement.name();
+        String name = loaded.pack().display(placement.name());
         String use = loaded.pack().useText().isEmpty() ? texts.text("menu.use") : loaded.pack().useText();
         var role = new NpcEntity.Role(placement.id(), loaded.pack(), loaded.look(), name, use);
         try {

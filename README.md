@@ -48,7 +48,8 @@ id: station_cat
 uuid: 5a5cf1a1-0f3a-4d0c-8c7e-0d6fd1f3b9e2   # 每個角色包不同，之後不變
 version: 1.0.0
 format: 1
-name: 站長貓
+title: 站長
+name: 小花
 entity: cat
 pose: sit
 greeting: [喵。, 呼嚕呼嚕……]

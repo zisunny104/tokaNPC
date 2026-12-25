@@ -353,7 +353,7 @@ public final class NpcCommand extends Command {
             case "list" -> {
                 var all = packs.all();
                 sender.sendMessage(texts.text("pack.title", all.size()));
-                for (var one : all) sender.sendMessage(texts.text("pack.row", one.pack().id(), one.pack().identity().version(), one.pack().name(),
+                for (var one : all) sender.sendMessage(texts.text("pack.row", one.pack().id(), one.pack().identity().version(), one.pack().display(""),
                         one.look().species() == null ? "player" : one.look().species().name(), one.notes().size()));
             }
             case "reload" -> {

@@ -22,13 +22,13 @@ import java.util.UUID;
  *
  * @param click the one action a click runs; null when the role has buttons or only talks
  */
-public record NpcPack(Identity identity, String name, Appearance appearance, NameMode nameMode, boolean looksAtPlayer,
+public record NpcPack(Identity identity, String title, String name, Appearance appearance, NameMode nameMode, boolean looksAtPlayer,
                       List<String> greeting, String useText, Button click, List<Button> buttons, List<Reaction> reactions, List<Note> notes) {
     static final String FILE = "npc.yml";
     /** The form of the IDs of actions and conditions. */
     public static final String CALL_ID = "[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]{1,31}";
     static final int FORMAT = 1, MAX_BUTTONS = 16, MAX_DEPTH = 3;
-    private static final Set<String> FIELDS = Set.of("id", "uuid", "version", "format", "name", "entity", "skin", "arms", "hand",
+    private static final Set<String> FIELDS = Set.of("id", "uuid", "version", "format", "title", "name", "entity", "skin", "arms", "hand",
             "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "click", "buttons", "reactions");
     private static final Set<String> REACTION_FIELDS = Set.of("on", "play", "say", "cooldown", "when");
     private static final Set<String> BUTTON_FIELDS = Set.of("label", "icon", "action", "args", "buttons", "require", "reply", "text", "permission", "when");
@@ -72,7 +72,21 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
      */
     public record Reaction(String on, String play, List<String> say, int cooldown, Schedule when) {}
 
+    private static boolean shows(String text) {
+        return !text.isBlank() && text.codePointCount(0, text.length()) <= 48 && text.chars().noneMatch(Character::isISOControl);
+    }
+
     public String id() { return identity.id(); }
+
+    /**
+     * How the role is shown above its head and in chat, like a player with a title.
+     *
+     * @param renamed the name its placement gives, or empty for the name of the pack
+     */
+    public String display(String renamed) {
+        String shown = renamed.isEmpty() ? name : renamed;
+        return title.isEmpty() ? shown : "§7[§6" + title + "§7]§e" + shown;
+    }
 
     static Identity identity(Map<?, ?> data, String folder) {
         for (String field : List.of("id", "uuid", "version", "format"))
@@ -97,8 +111,9 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
      */
     static NpcPack parse(Map<?, ?> data, String folder, ZoneId zone) {
         Identity identity = identity(data, folder);
-        if (!(data.get("name") instanceof String name) || name.isBlank() || name.codePointCount(0, name.length()) > 48
-                || name.chars().anyMatch(Character::isISOControl)) throw new Note.Refused("err.pack.name");
+        if (!(data.get("name") instanceof String name) || !shows(name)) throw new Note.Refused("err.pack.name");
+        String title = data.get("title") == null ? "" : String.valueOf(data.get("title")).strip();
+        if (!title.isEmpty() && !shows(title)) throw new Note.Refused("err.pack.name");
         var notes = new ArrayList<Note>();
         for (Object key : data.keySet())
             if (!FIELDS.contains(String.valueOf(key))) notes.add(new Note("warn.unknownField", key));
@@ -117,7 +132,7 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
         var buttons = buttons(data.get("buttons"), "", 1, zone);
         if (click != null && !buttons.isEmpty()) throw new Note.Refused("err.pack.click");
         var reactions = reactions(data.get("reactions"), appearance.entity().equals("player"), zone, notes);
-        return new NpcPack(identity, name, appearance, mode, read.bool("look-at-player", true), lines(data.get("greeting"), "greeting"),
+        return new NpcPack(identity, title, name, appearance, mode, read.bool("look-at-player", true), lines(data.get("greeting"), "greeting"),
                 read.text("use-text", ""), click, buttons, reactions, List.copyOf(notes));
     }
 

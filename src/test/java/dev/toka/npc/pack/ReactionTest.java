@@ -27,6 +27,13 @@ public class ReactionTest {
         assertEquals(30, pack.reactions().get(0).cooldown());
     }
 
+    @Test public void showsTitleAndName() throws IOException {
+        var pack = role("title: Baker\n");
+        assertEquals("§7[§6Baker§7]§ea", pack.display(""));
+        assertEquals("§7[§6Baker§7]§eMai", pack.display("Mai"));
+        assertEquals("a", role("").display(""));
+    }
+
     @Test public void skipsWhatItCannotRead() throws IOException {
         var pack = role("reactions:\n  - {on: train.arrive, say: hi}\n  - {on: near, play: fly}\n  - {on: near}\n"
                 + "  - {on: near, say: hi, require: []}\n  - {on: near, say: hi, cooldown: -1}\n");
