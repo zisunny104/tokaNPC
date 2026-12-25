@@ -87,7 +87,7 @@ tokaRewards 的活動週期增加 `window`（A14）：`times` 裡每個時段各
 
 ## 2.2 姿勢與反應
 
-`pose` 目前只有 `stand`、`sit`。反應已實作 `near`、`click` 與 `wave`、`swing`；`require`、`success`、`refused`、`clap` 與其他姿勢尚未實作，排在走動之前。
+姿勢與反應已實作；實際寫法以 [教學](docs/TUTORIAL.md) 為準，遊戲內待確認項目見 [TODO](TODO.md)。
 
 | 種類 | 欄位 | 意思 | 誰看得到 | 可用的限制 |
 | --- | --- | --- | --- | --- |

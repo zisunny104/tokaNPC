@@ -57,6 +57,7 @@ public record Placement(String id, String pack, UUID packUuid, String world, dou
         return new Placement(id, pack, packUuid, world, x, y, z, yaw, hidden, name, when, whenText, next);
     }
 
+    /** The most points a patrol may have. */
     public static int maxPoints() { return Route.MAX_POINTS; }
 
     public Placement during(Schedule rule) {

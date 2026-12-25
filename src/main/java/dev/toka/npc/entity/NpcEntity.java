@@ -19,7 +19,8 @@ public interface NpcEntity extends EntityInteractable {
     /**
      * The role an entity plays.
      *
-     * @param id what the menus, the events and the callbacks (npc.id) know it by: the ID of its placement
+     * @param id what the menus, the events and the callbacks (npc.id) know it by: the ID of its placement, or owner:key for
+     *           a role of another plugin
      */
     record Role(String id, NpcPack pack, Look look, String name, String useText) {}
 

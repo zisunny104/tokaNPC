@@ -254,6 +254,7 @@ public final class Main extends PluginBase implements Listener {
         service().register(new ActionRegistry.Action(owner, id, name, description, words(required), words(optional), available, run));
     }
 
+    /** Takes back an action of the caller; a disabled plugin's actions go by themselves. */
     public static void unregisterAction(Plugin owner, String id) { service().unregister(owner, id); }
 
     /**
@@ -312,6 +313,7 @@ public final class Main extends PluginBase implements Listener {
         return true;
     }
 
+    /** Removes a role of the caller; false when there is none under this key. */
     public static boolean removeRole(Plugin owner, String key) {
         Main main = running();
         String id = Owned.id(owner, key);
