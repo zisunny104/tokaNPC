@@ -8,6 +8,7 @@ import cn.nukkit.event.player.PlayerQuitEvent;
 import cn.nukkit.network.protocol.PlaySoundPacket;
 import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.entity.NpcEntity;
+import dev.toka.npc.entity.Poses;
 import dev.toka.npc.look.Animations;
 import dev.toka.npc.pack.NpcPack;
 import dev.toka.npc.util.Permissions;
@@ -51,6 +52,7 @@ public final class Reactor implements Listener {
         double radius = settings.get().lookRadius();
         var roles = new HashSet<String>();
         for (var npc : spawner.present()) {
+            if (!walker.walking(npc.entity())) Poses.apply(npc, clock.instant());
             idle(npc);
             if (npc.role().pack().reactions().stream().noneMatch(one -> one.on().equals("near"))) continue;
             Entity entity = npc.entity();

@@ -24,7 +24,8 @@ import java.util.UUID;
  * @param click the one action a click runs; null when the role has buttons or only talks
  */
 public record NpcPack(Identity identity, String title, String name, Appearance appearance, NameMode nameMode, boolean looksAtPlayer,
-                      List<String> greeting, String useText, Button click, List<Button> buttons, List<Reaction> reactions, List<Note> notes) {
+                      List<String> greeting, String useText, Button click, List<Button> buttons, List<Reaction> reactions, List<Pose> poses,
+                      List<Note> notes) {
     static final String FILE = "npc.yml";
     /** The form of the IDs of actions and conditions. */
     public static final String CALL_ID = "[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]{1,31}";
@@ -84,6 +85,9 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
         return !text.isBlank() && text.codePointCount(0, text.length()) <= 48 && text.chars().noneMatch(Character::isISOControl);
     }
 
+    /** A way the role keeps itself: stand, sit, sneak or sleep, at the times of the rule. */
+    public record Pose(String name, Schedule when) {}
+
     public String id() { return identity.id(); }
 
     /**
@@ -131,16 +135,36 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
             else notes.add(new Note("warn.option", "armor." + slot, item));
         });
         else if (data.get("armor") != null) notes.add(new Note("warn.option", "armor", data.get("armor")));
+        var poses = poses(data.get("pose"), zone, notes);
         var appearance = new Appearance(read.text("entity", "player").toLowerCase(Locale.ROOT).replace("minecraft:", ""), read.text("skin", ""),
                 read.choice("arms", "wide", "slim").equals("slim"), read.text("hand", ""), Collections.unmodifiableMap(armor),
-                read.bool("baby", false), read.whole("variant"), read.whole("color"), read.choice("pose", "stand", "sit").equals("sit"), read.scale());
+                read.bool("baby", false), read.whole("variant"), read.whole("color"), !poses.isEmpty() && poses.get(0).name().equals("sit") && poses.get(0).when() == Schedule.ALWAYS, read.scale());
         var mode = NameMode.valueOf(read.choice("name-visible", "always", "look", "never").toUpperCase(Locale.ROOT));
         Button click = data.get("click") == null ? null : click(data.get("click"), name, zone);
         var buttons = buttons(data.get("buttons"), "", 1, zone);
         if (click != null && !buttons.isEmpty()) throw new Note.Refused("err.pack.click");
         var reactions = reactions(data.get("reactions"), appearance.entity().equals("player"), zone, notes);
         return new NpcPack(identity, title, name, appearance, mode, read.bool("look-at-player", true), lines(data.get("greeting"), "greeting"),
-                read.text("use-text", ""), click, buttons, reactions, List.copyOf(notes));
+                read.text("use-text", ""), click, buttons, reactions, poses, List.copyOf(notes));
+    }
+
+    /** One name, or a list of which the first whose time it is counts. A pose that cannot be read is left out with a note. */
+    private static List<Pose> poses(Object value, ZoneId zone, List<Note> notes) {
+        if (value == null) return List.of();
+        var out = new ArrayList<Pose>();
+        for (Object row : value instanceof List<?> many ? many : List.of(value)) {
+            Map<?, ?> one = row instanceof Map<?, ?> map ? map : null;
+            Object name = one == null ? row : one.get("name");
+            try {
+                if (!(name instanceof String text) || !text.matches("stand|sit|sneak|sleep")
+                        || one != null && !one.keySet().stream().allMatch(key -> Set.of("name", "when").contains(String.valueOf(key))))
+                    throw new IllegalArgumentException();
+                out.add(new Pose(text, Schedule.parse(one == null ? null : one.get("when"), zone)));
+            } catch (IllegalArgumentException wrong) {
+                notes.add(new Note("warn.option", "pose", row));
+            }
+        }
+        return List.copyOf(out);
     }
 
     /** A reaction that cannot be read is left out with a note; it is decoration and never refuses the pack. */

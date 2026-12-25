@@ -4,6 +4,7 @@ import cn.nukkit.entity.Entity;
 import cn.nukkit.level.Level;
 import cn.nukkit.math.SimpleAxisAlignedBB;
 import cn.nukkit.math.Vector3;
+import dev.toka.npc.entity.Poses;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,7 +33,7 @@ final class Walker {
 
     /** Walks one small circle, to whichever side has room; does nothing where neither has. */
     void spin(Entity entity) {
-        if (walking.containsKey(entity)) return;
+        if (walking.containsKey(entity) || Poses.asleep(entity)) return;
         Spin.Free free = (x, z) -> free(entity, x, entity.y, z);
         int side = Spin.fits(entity.x, entity.z, entity.yaw, 1, free) ? 1 : Spin.fits(entity.x, entity.z, entity.yaw, -1, free) ? -1 : 0;
         if (side == 0) return;

@@ -44,6 +44,14 @@ public class ReactionTest {
         assertEquals("quest.done", pack.reactions().get(2).require().get(0).id());
     }
 
+    @Test public void readsPoses() throws IOException {
+        var pack = role("pose:\n  - {name: sleep, when: {times: ['22:00-06:00']}}\n  - sneak\n");
+        assertTrue(pack.notes().toString(), pack.notes().isEmpty());
+        assertEquals("sleep", pack.poses().get(0).name());
+        assertEquals("sneak", pack.poses().get(1).name());
+        assertEquals(1, role("pose: dance\n").notes().size());
+    }
+
     @Test public void readsSounds() throws IOException {
         var pack = role("entity: cat\nreactions:\n  - {on: click, sound: mob.cat.meow}\n");
         assertEquals("mob.cat.meow", pack.reactions().get(0).sound());

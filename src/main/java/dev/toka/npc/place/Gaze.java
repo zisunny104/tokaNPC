@@ -3,6 +3,7 @@ package dev.toka.npc.place;
 import cn.nukkit.Player;
 import cn.nukkit.entity.Entity;
 import dev.toka.npc.entity.NpcEntity;
+import dev.toka.npc.entity.Poses;
 import dev.toka.npc.util.Settings;
 
 import java.util.function.Predicate;
@@ -24,7 +25,7 @@ public final class Gaze {
         double radius = settings.get().lookRadius();
         for (var npc : spawner.present()) {
             Entity entity = npc.entity();
-            if (entity.getViewers().isEmpty() || !npc.role().pack().looksAtPlayer() || busy.test(npc)) continue;
+            if (entity.getViewers().isEmpty() || !npc.role().pack().looksAtPlayer() || busy.test(npc) || Poses.asleep(entity)) continue;
             Player nearest = nearest(entity, radius);
             double yaw = spawner.homeYaw(npc.role().id()), pitch = 0;
             if (nearest != null) {

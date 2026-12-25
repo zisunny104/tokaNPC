@@ -135,7 +135,7 @@ public class NpcPackTest {
     }
 
     @Test public void wrongAppearanceOptionsOnlyLeaveANote() {
-        var pack = parse(HEAD + "arms: thin\nbaby: 3\nvariant: -1\ncolor: red\nscale: 9\npose: [sneak]\nname-visible: no\narmor: {tail: x}\nglow: true\n");
+        var pack = parse(HEAD + "arms: thin\nbaby: 3\nvariant: -1\ncolor: red\nscale: 9\npose: [fly]\nname-visible: no\narmor: {tail: x}\nglow: true\n");
         assertEquals(pack.notes().toString(), 9, pack.notes().size());
         assertFalse(pack.appearance().slim() || pack.appearance().baby());
         assertEquals(1, pack.appearance().scale(), 0);
