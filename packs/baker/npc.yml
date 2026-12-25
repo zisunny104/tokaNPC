@@ -1,9 +1,10 @@
 id: baker
 uuid: 0b0f0b52-6a0e-4a7e-9d5e-3a1f6c1c7a10
-version: 1.3.0
+version: 1.3.1
 format: 1
 title: 麵包師
 name: 麥麥
+name-visible: look
 skin: skin.png
 hand: minecraft:bread
 use-text: 領麵包
