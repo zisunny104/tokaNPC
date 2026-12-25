@@ -161,6 +161,16 @@ pose:
 
 `stand`、`sit`、`sneak`、`sleep`；寫一個名稱，或一份清單取第一條時間符合的。`sit` 只用於支援的生物；睡著時不轉頭也不走動。各外型的實際樣子請進遊戲確認。
 
+### 3.4 自訂模型
+
+```text
+robot/
+├── npc.yml            # model: toka:robot
+└── resource_pack/     # manifest.json、entity、models、textures
+```
+
+`model` 是資源包裡客戶端實體的識別碼。模型只能在伺服器啟動時登記，安裝後要完整重啟（`/reload` 不夠）；沒登記或缺資源包時顯示 `entity` 指定的一般外型。玩家要收得到資源包，建議在伺服器設定強制資源包。
+
 ## 4. 點了做什麼
 
 依角色包寫了什麼決定，預設不開視窗：

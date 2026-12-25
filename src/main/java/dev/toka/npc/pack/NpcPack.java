@@ -24,16 +24,18 @@ import java.util.UUID;
  * @param click the one action a click runs; null when the role has buttons or only talks
  */
 public record NpcPack(Identity identity, String title, String name, Appearance appearance, NameMode nameMode, boolean looksAtPlayer,
-                      List<String> greeting, String useText, Button click, List<Button> buttons, List<Reaction> reactions, List<Pose> poses,
+                      List<String> greeting, String useText, Button click, List<Button> buttons, List<Reaction> reactions, List<Pose> poses, String model,
                       List<Note> notes) {
     static final String FILE = "npc.yml";
     /** The form of the IDs of actions and conditions. */
     public static final String CALL_ID = "[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]{1,31}";
     static final int FORMAT = 1, MAX_BUTTONS = 16, MAX_DEPTH = 3;
     private static final Set<String> FIELDS = Set.of("id", "uuid", "version", "format", "title", "name", "entity", "skin", "arms", "hand",
-            "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "click", "buttons", "reactions");
+            "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "click", "buttons", "reactions", "model");
     private static final Set<String> REACTION_FIELDS = Set.of("on", "play", "sound", "say", "cooldown", "chance", "when", "require", "permission");
     /** An event of another plugin, such as train.arrive. */
+    /** The identifier of a custom entity, such as toka:robot. */
+    public static final String MODEL_ID = "(?!minecraft:)[a-z][a-z0-9_]{0,31}:[a-z][a-z0-9_]{0,31}";
     public static final String EVENT = "[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]{1,31}";
     private static final Set<String> BUTTON_FIELDS = Set.of("label", "icon", "action", "args", "buttons", "require", "reply", "text", "permission", "when");
 
@@ -135,6 +137,11 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
             else notes.add(new Note("warn.option", "armor." + slot, item));
         });
         else if (data.get("armor") != null) notes.add(new Note("warn.option", "armor", data.get("armor")));
+        String model = read.text("model", "");
+        if (!model.isEmpty() && !model.matches(MODEL_ID)) {
+            notes.add(new Note("warn.option", "model", model));
+            model = "";
+        }
         var poses = poses(data.get("pose"), zone, notes);
         var appearance = new Appearance(read.text("entity", "player").toLowerCase(Locale.ROOT).replace("minecraft:", ""), read.text("skin", ""),
                 read.choice("arms", "wide", "slim").equals("slim"), read.text("hand", ""), Collections.unmodifiableMap(armor),
@@ -145,7 +152,7 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
         if (click != null && !buttons.isEmpty()) throw new Note.Refused("err.pack.click");
         var reactions = reactions(data.get("reactions"), appearance.entity().equals("player"), zone, notes);
         return new NpcPack(identity, title, name, appearance, mode, read.bool("look-at-player", true), lines(data.get("greeting"), "greeting"),
-                read.text("use-text", ""), click, buttons, reactions, poses, List.copyOf(notes));
+                read.text("use-text", ""), click, buttons, reactions, poses, model, List.copyOf(notes));
     }
 
     /** One name, or a list of which the first whose time it is counts. A pose that cannot be read is left out with a note. */

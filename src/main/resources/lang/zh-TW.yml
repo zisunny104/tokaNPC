@@ -218,6 +218,7 @@ err:
     changed: '§enpcs.yml 已被外部修改，未存檔。請先執行 /npc reload'
 
 log:
+  modelMissing: '模型 ${0} 沒有登記（缺資源包，或安裝後還沒完整重啟），改用一般外型'
   timezone: '時區 ${0} 不正確，使用 Asia/Taipei'
   commandTaken: '/npc 已由其他插件使用，可改用 /tokanpc:npc'
   packsUnreadable: '角色包資料夾無法讀取：${0}'

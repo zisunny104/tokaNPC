@@ -218,6 +218,7 @@ err:
     changed: '§enpcs.yml was changed by hand and was not overwritten. Run /npc reload first'
 
 log:
+  modelMissing: 'model ${0} is not registered (no resource pack, or no full restart yet); showing the ordinary appearance'
   timezone: 'Invalid timezone ${0}, using Asia/Taipei'
   commandTaken: '/npc belongs to another plugin; use /tokanpc:npc'
   packsUnreadable: 'Cannot read the pack folder: ${0}'

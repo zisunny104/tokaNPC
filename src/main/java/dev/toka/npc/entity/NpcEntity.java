@@ -45,6 +45,7 @@ public interface NpcEntity extends EntityInteractable {
 
     static NpcEntity create(FullChunk chunk, Vector3 at, float yaw, Role role) {
         CompoundTag tag = Entity.getDefaultNBT(at, null, yaw, 0).putFloat("Scale", role.look().shownScale());
+        if (Models.definition(role.pack().model()) != null) return new ModelNpc(chunk, tag, role);
         return role.look().species() == null ? new HumanNpc(chunk, tag, role) : new CreatureNpc(chunk, tag, role);
     }
 }

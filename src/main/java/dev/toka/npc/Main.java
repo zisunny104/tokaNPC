@@ -11,13 +11,17 @@ import cn.nukkit.item.Item;
 import cn.nukkit.level.Location;
 import cn.nukkit.plugin.Plugin;
 import cn.nukkit.plugin.PluginBase;
+import cn.nukkit.resourcepacks.ResourcePack;
+import cn.nukkit.resourcepacks.ZippedResourcePack;
 import dev.toka.i18n.Messages;
 import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.command.NpcCommand;
+import dev.toka.npc.entity.Models;
 import dev.toka.npc.entity.NpcEntity;
 import dev.toka.npc.menu.ActionRunner;
 import dev.toka.npc.menu.ClickListener;
 import dev.toka.npc.menu.MenuController;
+import dev.toka.npc.pack.ModelPacks;
 import dev.toka.npc.pack.NpcPack;
 import dev.toka.npc.pack.PackInstaller;
 import dev.toka.npc.pack.PackRegistry;
@@ -35,6 +39,7 @@ import dev.toka.npc.util.Texts;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
@@ -58,6 +63,24 @@ public final class Main extends PluginBase implements Listener {
     private MenuController menus;
     private NpcCommand command;
     private Reactor reactor;
+
+    /** Custom models can only be registered now; a model installed later shows after the next full restart. */
+    @Override public void onLoad() {
+        Path folder = getDataFolder().toPath();
+        try {
+            var resources = new ArrayList<ResourcePack>();
+            for (var found : ModelPacks.find(folder.resolve("npcs"), folder.resolve("pack-cache"))) {
+                if (!Models.register(found.model())) continue;
+                resources.add(new ZippedResourcePack(found.resources().toFile()));
+            }
+            if (resources.isEmpty()) return;
+            var manager = getServer().getResourcePackManager();
+            manager.registerPackLoader(() -> List.copyOf(resources));
+            manager.reloadPacks();
+        } catch (IOException | RuntimeException failure) {
+            getLogger().warning("models: " + failure);
+        }
+    }
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -124,6 +147,9 @@ public final class Main extends PluginBase implements Listener {
         try {
             PackInstaller.installAll(getDataFolder().toPath().resolve("npcs"), this::warnPack);
             packs.load(settings.zone(), this::warnPack);
+            for (var loaded : packs.all())
+                if (!loaded.pack().model().isEmpty() && Models.definition(loaded.pack().model()) == null)
+                    warnPack(loaded.pack().id(), new Note("log.modelMissing", loaded.pack().model()));
         } catch (IOException failure) {
             warn(new Note("log.packsUnreadable", failure.getMessage()));
         }
