@@ -24,9 +24,9 @@ public class OwnedTest {
     public OwnedTest() throws Exception {
         Path folder = Files.createTempDirectory("owned");
         Files.writeString(Files.createDirectories(folder.resolve("guard")).resolve("npc.yml"),
-                "id: guard\nuuid: 99999999-9999-4999-8999-999999999999\nversion: 1.0.0\nformat: 1\nentity: cat\nname: Guard\nclick:\n  action: a.one\n");
+                "id: guard\nuuid: 99999999-9999-4999-8999-999999999999\nversion: 1.0.0\nformat: 1\nentity: cat\nname: Guard\nclick:\n  action: ab.one\n");
         var packs = new PackRegistry(folder, id -> null);
-        packs.load(ZoneOffset.UTC, (id, note) -> {});
+        packs.load(ZoneOffset.UTC, (id, note) -> fail(id + note.key()));
         owned = new Owned(packs, () -> ZoneOffset.UTC);
         when(train.getName()).thenReturn("tokaTrain");
         Level level = mock(Level.class);
