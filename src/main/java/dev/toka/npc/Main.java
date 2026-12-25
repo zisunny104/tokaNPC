@@ -87,7 +87,8 @@ public final class Main extends PluginBase implements Listener {
             spawner.check();
             menus.purge();
         }, 100, 100);
-        scheduler.scheduleDelayedRepeatingTask(this, new Gaze(spawner, placements, () -> settings)::turn, 5, 5);
+        scheduler.scheduleDelayedRepeatingTask(this, new Gaze(spawner, placements, () -> settings, reactor::busy)::turn, 5, 5);
+        scheduler.scheduleDelayedRepeatingTask(this, reactor::step, 10, 1);
         scheduler.scheduleDelayedRepeatingTask(this, reactor::look, 10, 5);
     }
 

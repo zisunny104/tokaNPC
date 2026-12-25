@@ -225,14 +225,17 @@ buttons:
 
 ```yaml
 reactions:
-  - on: near        # 玩家走近時；click 為點擊時
-    play: wave      # wave 揮手、swing 揮一下手臂；可省略
+  - on: near        # 玩家走近時；click 點擊時；idle 閒著時
+    play: wave      # wave 揮手、swing 揮一下手臂、spin 走一小圈；可省略
     sound: mob.cat.meow   # 原版音效，只給那位玩家聽；可省略
     say: [早啊！, 來聞香一下！]   # 只給那位玩家；可省略
     cooldown: 120   # 同一位玩家隔幾秒才會再觸發
 ```
 
-- `play`、`sound`、`say` 至少寫一個。`play` 只適用玩家造型，生物用 `sound` 和 `say`。
+- `play`、`sound`、`say` 至少寫一個。`wave`、`swing` 只適用玩家造型，`spin` 都可以。
+- 同一種觸發由上往下，只做第一條成立的；`chance` 是成立的百分比（預設 100），可做出「偶爾才爆料」。
+- `idle` 沒有對象，只能用 `play`，`cooldown` 是大約間隔（至少 5 秒，前後浮動一半），附近有人看得到才動。
+- `spin` 走半徑 0.6 格的圓回到原位，坐著的會先站起來；不偵測牆壁，旁邊要留空。
 - `sound` 是原版音效名稱，例如 `mob.cat.meow`、`mob.wolf.bark`、`mob.cow.say`、`mob.chicken.say`；名稱打錯時只會沒有聲音。
 - 「走近」的距離是 `config.yml` 的 `look-radius`；離開超過再多 2 格才算走掉。
 - 可加 `when` 限定時段（寫法見 5.2）。
