@@ -182,7 +182,7 @@ when:
 
 玩家點一下就拿到麵包。背包滿時先留著，清出空位再點一下就會補發。
 
-每日以 tokaRewards 的 `daily.timezone` 換日，請與 tokaNPC 的 `timezone` 相同，「明天 00:00」才會正確。換成其他獎勵或角色時，只需另建活動並修改 `activity`。
+每日以 tokaRewards 的 `daily.timezone` 換日，角色依 tokaNPC 的 `timezone` 說出那個時刻。兩者不同時，說的時刻仍正確，只是不會是 00:00。換成其他獎勵或角色時，只需另建活動並修改 `activity`。
 
 ## 給其他插件
 

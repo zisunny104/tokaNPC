@@ -30,6 +30,15 @@ public class RepliesTest {
         assertEquals("after the feast", said(written, "used", Map.of("next", "after the feast")));
     }
 
+    /** The midnight of an action in another zone is still said at the right moment for the players here. */
+    @Test public void anotherZoneOfTheActionIsConverted() {
+        for (var said : Map.of("UTC", "明天 08:00", "Asia/Tokyo", "今天 23:00", "Asia/Taipei", "明天 00:00").entrySet()) {
+            var zone = ZoneId.of(said.getKey());
+            var midnight = Instant.parse("2026-12-25T12:00:00Z").atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant();
+            assertEquals(said.getValue(), said(Map.of("used", List.of("{next}")), "used", Map.of("next", midnight.toString())));
+        }
+    }
+
     @Test public void aLineWithAGapIsNeverSaid() {
         var written = Map.of("done", List.of("{amount} {item}", "Bye {player}"));
         for (int i = 0; i < 20; i++) assertEquals("Bye Ann", said(written, "done", Map.of("amount", "4")));
