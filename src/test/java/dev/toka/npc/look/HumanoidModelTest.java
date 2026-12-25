@@ -1,12 +1,12 @@
 package dev.toka.npc.look;
 
 import com.google.gson.JsonParser;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.Assert.assertEquals;
 
-class HumanoidModelTest {
-    @Test void bothArmWidthsDescribeACompleteModel() {
+public class HumanoidModelTest {
+    @Test public void bothArmWidthsDescribeACompleteModel() {
         for (boolean slim : new boolean[]{false, true}) {
             var geometry = JsonParser.parseString(HumanoidModel.json(slim)).getAsJsonObject().getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
             assertEquals(slim ? "geometry.humanoid.customSlim" : "geometry.humanoid.custom",
