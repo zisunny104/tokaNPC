@@ -8,6 +8,9 @@ import cn.nukkit.nbt.tag.CompoundTag;
 import dev.toka.npc.look.Look;
 import dev.toka.npc.pack.NpcPack;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * What both kinds of role entity share: never saved, never hurt, never pushed, and no vanilla logic each tick.
  * The core calls overridden methods while it still constructs the entity, so nothing here may need the role by then.
@@ -23,6 +26,18 @@ public interface NpcEntity extends EntityInteractable {
     Role role();
 
     default Entity entity() { return (Entity) this; }
+
+    /** The values every callback gets about the role. */
+    default Map<String, String> about() {
+        var out = new LinkedHashMap<String, String>();
+        out.put("npc.id", role().id());
+        out.put("npc.pack", role().pack().id());
+        out.put("npc.world", entity().getLevel().getFolderName());
+        out.put("npc.x", String.valueOf(entity().x));
+        out.put("npc.y", String.valueOf(entity().y));
+        out.put("npc.z", String.valueOf(entity().z));
+        return out;
+    }
 
     @Override default String getInteractButtonText() { return role().useText(); }
 

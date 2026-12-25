@@ -5,8 +5,8 @@ import cn.nukkit.entity.Entity;
 import cn.nukkit.event.EventHandler;
 import cn.nukkit.event.Listener;
 import cn.nukkit.event.player.PlayerQuitEvent;
-import cn.nukkit.math.Vector3;
 import cn.nukkit.network.protocol.PlaySoundPacket;
+import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.entity.NpcEntity;
 import dev.toka.npc.look.Animations;
 import dev.toka.npc.pack.NpcPack;
@@ -35,24 +35,11 @@ public final class Reactor implements Listener {
     private final Map<String, Set<UUID>> close = new HashMap<>();
     private final Map<UUID, Map<String, Long>> waiting = new HashMap<>();
     private final Map<String, Long> next = new HashMap<>();
-    private final Map<Entity, Walk> walking = new HashMap<>();
+    private final Walker walker = new Walker();
+    private final ActionRegistry actions;
 
-    /** Where a walk began. */
-    private static final class Walk {
-        final double x, y, z, yaw;
-        final boolean sat;
-        int tick;
-
-        Walk(double x, double y, double z, double yaw, boolean sat) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.yaw = yaw;
-            this.sat = sat;
-        }
-    }
-
-    public Reactor(Spawner spawner, Supplier<Settings> settings, Texts texts, Clock clock) {
+    public Reactor(Spawner spawner, ActionRegistry actions, Supplier<Settings> settings, Texts texts, Clock clock) {
+        this.actions = actions;
         this.spawner = spawner;
         this.settings = settings;
         this.texts = texts;
@@ -88,6 +75,7 @@ public final class Reactor implements Listener {
         for (int i = 0; i < all.size(); i++) {
             NpcPack.Reaction one = all.get(i);
             if (!one.on().equals(on) || !one.when().matches(clock.instant())) continue;
+            if (!actions.meets(one.permission(), one.require(), player, npc.about())) continue;
             var mine = waiting.computeIfAbsent(player.getUniqueId(), id -> new HashMap<>());
             String key = npc.role().id() + "/" + i;
             long now = clock.millis();
@@ -118,42 +106,16 @@ public final class Reactor implements Listener {
     }
 
     /** Whether a role is walking, so that nothing else turns it meanwhile. */
-    public boolean busy(NpcEntity npc) { return walking.containsKey(npc.entity()); }
+    public boolean busy(NpcEntity npc) { return walker.walking(npc.entity()); }
 
     /** Moves the walking roles; every tick. */
-    public void step() {
-        for (var each = walking.entrySet().iterator(); each.hasNext(); ) {
-            var walk = each.next();
-            Entity entity = walk.getKey();
-            Walk from = walk.getValue();
-            if (entity.closed) {
-                each.remove();
-                continue;
-            }
-            int tick = ++from.tick;
-            double[] to = Spin.at(from.x, from.z, from.yaw, tick);
-            entity.setPosition(new Vector3(to[0], from.y, to[1]));
-            entity.setRotation(to[2], 0, to[2]);
-            entity.updateMovement();
-            if (tick >= Spin.TICKS) {
-                if (from.sat) entity.setDataFlag(Entity.DATA_FLAGS, Entity.DATA_FLAG_SITTING, true);
-                each.remove();
-            }
-        }
-    }
-
-    private void walk(Entity entity) {
-        if (walking.containsKey(entity)) return;
-        boolean sat = entity.getDataFlag(Entity.DATA_FLAGS, Entity.DATA_FLAG_SITTING);
-        if (sat) entity.setDataFlag(Entity.DATA_FLAGS, Entity.DATA_FLAG_SITTING, false);
-        walking.put(entity, new Walk(entity.x, entity.y, entity.z, entity.yaw, sat));
-    }
+    public void step() { walker.step(); }
 
     /** Everyone who sees the role sees it move. */
     private void play(NpcEntity npc, String name) {
         Entity entity = npc.entity();
         if (name.equals("spin")) {
-            walk(entity);
+            walker.spin(entity);
             return;
         }
         var packet = Animations.packet(name, entity.getId());

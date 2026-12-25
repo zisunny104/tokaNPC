@@ -63,9 +63,9 @@ public final class Main extends PluginBase implements Listener {
         packs = new PackRegistry(folder.resolve("npcs"), Main::item);
         placements = new PlacementStore(folder.resolve("npcs.yml"));
         spawner = new Spawner(this, packs, placements, texts, this::warn, this::nameStyle);
-        var runner = new ActionRunner(registry, () -> settings, texts, Clock.systemUTC());
+        reactor = new Reactor(spawner, registry, () -> settings, texts, Clock.systemUTC());
+        var runner = new ActionRunner(registry, () -> settings, texts, Clock.systemUTC(), reactor::react);
         menus = new MenuController(registry, runner, spawner, () -> settings, texts);
-        reactor = new Reactor(spawner, () -> settings, texts, Clock.systemUTC());
         instance = this;
         readPacks();
         readPlacements();

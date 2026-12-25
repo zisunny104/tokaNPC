@@ -31,7 +31,9 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
     static final int FORMAT = 1, MAX_BUTTONS = 16, MAX_DEPTH = 3;
     private static final Set<String> FIELDS = Set.of("id", "uuid", "version", "format", "title", "name", "entity", "skin", "arms", "hand",
             "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "click", "buttons", "reactions");
-    private static final Set<String> REACTION_FIELDS = Set.of("on", "play", "sound", "say", "cooldown", "chance", "when");
+    private static final Set<String> REACTION_FIELDS = Set.of("on", "play", "sound", "say", "cooldown", "chance", "when", "require", "permission");
+    /** An event of another plugin, such as train.arrive. */
+    public static final String EVENT = "[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]{1,31}";
     private static final Set<String> BUTTON_FIELDS = Set.of("label", "icon", "action", "args", "buttons", "require", "reply", "text", "permission", "when");
 
     public enum NameMode { ALWAYS, LOOK, NEVER }
@@ -68,13 +70,15 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
      * Something the role does on its own, to the player who caused it. Of the reactions to the same thing only the first
      * that applies happens.
      *
-     * @param on       near (a player walks up), click, or idle (now and then, to nobody)
-     * @param play     wave, swing, spin (walks a small circle) or empty
+     * @param on       near (a player walks up), click, idle (now and then, to nobody), success or refused (how an action
+     *                 ended), or an event of another plugin such as train.arrive
+     * @param play     wave, clap, swing, spin (walks a small circle) or empty
      * @param sound    a sound of the game such as mob.cat.meow, or empty
      * @param cooldown seconds before the same player causes it again; for idle, the usual pause
      * @param chance   percent of the times it happens
      */
-    public record Reaction(String on, String play, String sound, List<String> say, int cooldown, int chance, Schedule when) {}
+    public record Reaction(String on, String play, String sound, List<String> say, int cooldown, int chance, Schedule when,
+                           List<Require> require, String permission) {}
 
     private static boolean shows(String text) {
         return !text.isBlank() && text.codePointCount(0, text.length()) <= 48 && text.chars().noneMatch(Character::isISOControl);
@@ -162,7 +166,7 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
             if (!Boolean.TRUE.equals(key) && !REACTION_FIELDS.contains(String.valueOf(key))) return null;
         String play = row.get("play") == null ? "" : String.valueOf(row.get("play"));
         // Only a player model can move its arms.
-        if (!("near".equals(on) || "click".equals(on) || "idle".equals(on))) return null;
+        if (!(on instanceof String event && (event.matches("near|click|idle|success|refused") || event.matches(EVENT)))) return null;
         // Any role can walk; only a player model can move its arms.
         if (!play.isEmpty() && !play.equals("spin") && (!human || !Animations.has(play))) return null;
         String sound = row.get("sound") == null ? "" : String.valueOf(row.get("sound"));
@@ -177,7 +181,18 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
             if (play.isEmpty() && sound.isEmpty() && say.isEmpty()) return null;
             // Idle has nobody to talk to, and must pause.
             if ("idle".equals(on) && (play.isEmpty() || !sound.isEmpty() || !say.isEmpty() || cooldown < 5)) return null;
-            return new Reaction((String) on, play, sound, say, cooldown, chance, Schedule.parse(row.get("when"), zone));
+            var require = new ArrayList<Require>();
+            if (row.get("require") != null) {
+                if (!(row.get("require") instanceof List<?> conditions)) return null;
+                for (Object condition : conditions) {
+                    // A limit this version cannot read must not silently not count.
+                    if (!(condition instanceof Map<?, ?> one) || !(one.get("id") instanceof String id) || !id.matches(CALL_ID)
+                            || !one.keySet().stream().allMatch(key -> Set.of("id", "args").contains(String.valueOf(key)))) return null;
+                    require.add(new Require(id, args(one.get("args"), "reactions")));
+                }
+            }
+            String permission = row.get("permission") == null ? "" : String.valueOf(row.get("permission"));
+            return new Reaction(event, play, sound, say, cooldown, chance, Schedule.parse(row.get("when"), zone), List.copyOf(require), permission);
         } catch (IllegalArgumentException wrong) {
             return null;
         }

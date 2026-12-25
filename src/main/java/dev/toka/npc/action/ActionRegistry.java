@@ -122,8 +122,13 @@ public final class ActionRegistry {
     /** Whether the pack lets this player do it now: its when, permission and require. Says nothing about the action itself. */
     public boolean allowed(NpcPack.Button button, Player player, Map<String, String> about, Instant now) {
         if (button.hidden() != null || !button.when().matches(now)) return false;
-        if (!button.permission().isEmpty() && !player.hasPermission(button.permission())) return false;
-        for (var require : button.require()) {
+        return meets(button.permission(), button.require(), player, about);
+    }
+
+    /** Whether the player has the permission, if one is named, and every condition holds. */
+    public boolean meets(String permission, List<NpcPack.Require> required, Player player, Map<String, String> about) {
+        if (!permission.isEmpty() && !player.hasPermission(permission)) return false;
+        for (var require : required) {
             Condition condition = conditions.get(require.id());
             // An argument the condition does not know may be a limit that would silently not count.
             if (condition == null || !require.args().keySet().containsAll(condition.required())

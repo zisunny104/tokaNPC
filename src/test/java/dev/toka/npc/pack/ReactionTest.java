@@ -36,6 +36,14 @@ public class ReactionTest {
         assertEquals("<T:a>", role("title: T\n").display("", new NameStyle("${prefix}<${title}${name}>", ":", "")));
     }
 
+    @Test public void readsOutcomesEventsAndLimits() throws IOException {
+        var pack = role("reactions:\n  - {on: success, play: clap}\n  - {on: refused, say: no}\n"
+                + "  - {on: train.arrive, say: hi, permission: a.b, require: [{id: quest.done, args: {n: '1'}}]}\n");
+        assertTrue(pack.notes().toString(), pack.notes().isEmpty());
+        assertEquals("train.arrive", pack.reactions().get(2).on());
+        assertEquals("quest.done", pack.reactions().get(2).require().get(0).id());
+    }
+
     @Test public void readsSounds() throws IOException {
         var pack = role("entity: cat\nreactions:\n  - {on: click, sound: mob.cat.meow}\n");
         assertEquals("mob.cat.meow", pack.reactions().get(0).sound());
@@ -48,8 +56,8 @@ public class ReactionTest {
     }
 
     @Test public void skipsWhatItCannotRead() throws IOException {
-        var pack = role("reactions:\n  - {on: train.arrive, say: hi}\n  - {on: near, play: fly}\n  - {on: near}\n"
-                + "  - {on: near, say: hi, require: []}\n  - {on: near, say: hi, cooldown: -1}\n");
+        var pack = role("reactions:\n  - {on: train., say: hi}\n  - {on: near, play: fly}\n  - {on: near}\n"
+                + "  - {on: near, say: hi, require: [{id: bad}]}\n  - {on: near, say: hi, cooldown: -1}\n");
         assertTrue(pack.reactions().isEmpty());
         assertEquals(5, pack.notes().size());
         assertTrue(role("entity: cat\nreactions:\n  - {on: near, play: wave}\n").reactions().isEmpty());

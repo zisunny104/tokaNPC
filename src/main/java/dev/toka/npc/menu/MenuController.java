@@ -95,7 +95,7 @@ public final class MenuController {
     }
 
     private List<NpcPack.Button> usable(Player player, NpcEntity npc, List<NpcPack.Button> buttons) {
-        var about = ActionRunner.about(npc);
+        var about = npc.about();
         Instant now = Instant.now();
         return buttons.stream().filter(button -> actions.usable(button, player, about, now)).toList();
     }

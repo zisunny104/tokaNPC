@@ -1,7 +1,6 @@
 package dev.toka.npc.menu;
 
 import cn.nukkit.Player;
-import cn.nukkit.entity.Entity;
 import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.action.ActionRegistry.Result;
 import dev.toka.npc.entity.NpcEntity;
@@ -11,7 +10,6 @@ import dev.toka.npc.util.Texts;
 
 import java.time.Clock;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,7 +26,19 @@ public final class ActionRunner {
     /** The players whose last action has not ended, and since when. */
     private final Map<UUID, Long> busy = new HashMap<>();
 
+    /** Told how an action of a role ended for a player: success or refused. */
+    public interface Outcome {
+        void ended(Player player, NpcEntity npc, String outcome);
+    }
+
+    private final Outcome outcome;
+
     public ActionRunner(ActionRegistry actions, Supplier<Settings> settings, Texts texts, Clock clock) {
+        this(actions, settings, texts, clock, (player, npc, ended) -> {});
+    }
+
+    public ActionRunner(ActionRegistry actions, Supplier<Settings> settings, Texts texts, Clock clock, Outcome outcome) {
+        this.outcome = outcome;
         this.actions = actions;
         this.texts = texts;
         this.clock = clock;
@@ -41,15 +51,17 @@ public final class ActionRunner {
         Long now = clock.millis(), since = busy.get(id);
         if (since != null && now - since < PATIENCE) return;
         String name = npc.role().name();
-        if (!actions.allowed(button, player, about(npc), clock.instant())) {
+        if (!actions.allowed(button, player, npc.about(), clock.instant())) {
             answer(player, name, button.reply(), Result.CLOSED);
             return;
         }
         busy.put(id, now);
-        actions.run(button, player, about(npc), result -> {
+        actions.run(button, player, npc.about(), result -> {
             busy.remove(id, now);
             // May come long after the click: the player can be gone, and so can the role.
-            if (result != null && player.isOnline()) answer(player, name, button.reply(), result);
+            if (result == null || !player.isOnline()) return;
+            answer(player, name, button.reply(), result);
+            if (!npc.entity().closed) outcome.ended(player, npc, result.code().equals("done") || result.code().equals("partial") ? "success" : "refused");
         });
     }
 
@@ -59,19 +71,6 @@ public final class ActionRunner {
 
     void say(Player player, String name, String line) {
         if (!line.isEmpty()) player.sendMessage(texts.text("menu.say", name, line));
-    }
-
-    /** The values every callback gets about the role. */
-    static Map<String, String> about(NpcEntity npc) {
-        Entity entity = npc.entity();
-        var out = new LinkedHashMap<String, String>();
-        out.put("npc.id", npc.role().id());
-        out.put("npc.pack", npc.role().pack().id());
-        out.put("npc.world", entity.getLevel().getFolderName());
-        out.put("npc.x", String.valueOf(entity.x));
-        out.put("npc.y", String.valueOf(entity.y));
-        out.put("npc.z", String.valueOf(entity.z));
-        return out;
     }
 
     void forget(UUID player) { busy.remove(player); }

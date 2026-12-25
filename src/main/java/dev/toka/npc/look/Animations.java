@@ -12,6 +12,8 @@ public final class Animations {
     private static final Map<String, LongFunction<DataPacket>> ALL = Map.of(
             // The default "Waving" emote of the game.
             "wave", id -> emote(id, "4c8ae710-df2e-47cd-814d-cc7bf21a3d67"),
+            // The default "Clapping" emote.
+            "clap", id -> emote(id, "9a469a61-c83b-4ba9-b507-bdbe64430582"),
             "swing", Animations::swing);
 
     private Animations() {}
