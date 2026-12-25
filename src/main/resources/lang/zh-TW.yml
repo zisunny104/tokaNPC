@@ -1,0 +1,164 @@
+# tokaNPC 繁體中文文字。要改個別文字時，將同名檔放在 plugins/tokaNPC/lang/，只寫要改的鍵。
+# ${0}、${1}… 依序代入程式傳入的值。
+
+cmd:
+  description: 角色說明與管理
+  intro:
+    - '§b點擊角色可查看說明或辦理業務。'
+    - '§7/npc help 查看指令說明'
+
+# 每行「對象|內容」：all 所有人，admin 只給管理員。
+help:
+  title: '§6角色指令 §7（<必填>、[選填]）'
+  page: '§7第 ${0}/${1} 頁 · /npc ${2} <頁碼>'
+  lines:
+    - 'all|§e/npc help [頁碼] §7- 指令說明'
+    - 'admin|§e/npc list [頁碼] §7- 擺放清單'
+    - 'admin|§e/npc info <編號> §7- 位置、狀態與按鈕'
+    - 'admin|§e/npc place <角色包> [編號] §7- 放在腳下，面向自己的方向'
+    - 'admin|§e/npc place <角色包> [編號] at <世界> <x> <y> <z> [面向] §7- 放在指定位置'
+    - 'admin|§e/npc move <編號> [at <世界> <x> <y> <z> [面向]] §7- 移到腳下或指定位置'
+    - 'admin|§e/npc turn <編號> [面向] §7- 轉向自己的方向或指定角度'
+    - 'admin|§e/npc tp <編號> §7- 前往'
+    - 'admin|§e/npc show|hide <編號> §7- 顯示或隱藏'
+    - 'admin|§e/npc name <編號> <名稱|-> §7- 覆寫名稱，- 還原'
+    - 'admin|§e/npc time <編號> <開始|-> <結束|-> §7- 出現期間，如 2027-01-01 或 2027-01-01T18:00'
+    - 'admin|§e/npc remove <編號> [confirm] §7- 移除'
+    - 'admin|§e/npc pack list|reload §7- 角色包清單、重新安裝與讀取'
+    - 'admin|§e/npc pack check <角色包> §7- 檢查外型與按鈕'
+    - 'admin|§e/npc pack-set <編號> <角色包> §7- 更換角色包'
+    - 'admin|§e/npc actions §7- 其他插件提供的動作與條件'
+    - 'admin|§e/npc reload §7- 重讀設定、角色包與擺放資料'
+    - 'admin|§e/npc status §7- 數量'
+
+menu:
+  use: 對話
+  say: '${0}§r：${1}'
+  back: 返回
+  next: '下一頁 (${0}/${1})'
+  previous: '上一頁 (${0}/${1})'
+  unavailable: '§e目前無法使用。'
+  expired: '§e選單已失效，請再點一次角色。'
+  far: '§e距離太遠，請靠近角色再試。'
+
+# ${0}＝編號、${1}＝位置、${2}＝角色包
+msg:
+  placed: '§b已放置 §a${0}§b（${2}）於 §a${1}'
+  moved: '§b已將 §a${0} §b移到 §a${1}'
+  turned: '§b已轉向：§a${0}'
+  shown: '§b已顯示：§a${0}'
+  hidden: '§b已隱藏：§a${0}'
+  named: '§b已更新名稱：§a${0}'
+  packSet: '§b已將 §a${0} §b換成角色包 §a${2}'
+  timed: '§b已更新出現期間：§a${0}'
+  confirmRemove: '§e要移除 ${0}（${1}）嗎？確定請輸入 /npc remove ${0} confirm'
+  removed: '§b已移除：§a${0}'
+  reloaded: '§b設定、角色包與擺放資料已重新讀取。'
+  reloadedPartly: '§e擺放資料讀取失敗，沿用原本內容；原因見後台。其餘已重新讀取。'
+  status: '§b角色包 §a${0}§b，擺放 §a${1}§b/${2}，目前出現 §a${3}§b，動作 §a${4}§b，條件 §a${5}'
+
+list:
+  title: '§6擺放清單 §7（共 ${0} 個）'
+  row: '§a${0} §7${1} §b${2} §7· ${3}'
+  empty: '§7尚未放置角色。使用 /npc place <角色包>'
+
+state:
+  live: 已出現
+  waiting: 等待區塊載入
+  hidden: 已隱藏
+  noPack: 缺少角色包
+  badWhen: 出現時間格式不正確
+  notNow: 不在出現時間
+
+info:
+  head: '§a${0} §7${1} §b${2} §7面向 ${3} · ${4}'
+  name: '§7覆寫名稱：§r${0}'
+  when: '§7出現時間：${0}'
+  buttonOk: '§7按鈕 ${0} §r${1} §a正常'
+  buttonBad: '§7按鈕 ${0} §e${1}'
+
+pack:
+  title: '§6角色包 §7（共 ${0} 個）'
+  row: '§a${0} §7${1} §r${2} §7外型 ${3}，提醒 ${4} 則'
+  reloaded: '§b已重新讀取角色包，共 §a${0} §b個。'
+  checked: '§6${0} §7${1}'
+  note: '§e${0}'
+
+actions:
+  row: '§a${0} §b${1} §e${2} §7${3}（${4}）'
+  condition: '§a${0} §7條件 §e${1} §7${2}（${3}）'
+  empty: '§7目前沒有插件提供動作。'
+
+check:
+  action: '動作 ${0} 尚未註冊，請確認提供的插件已啟用'
+  condition: '條件 ${0} 尚未註冊，請確認提供的插件已啟用'
+  missing: '${0} 缺少參數 ${1}'
+  unknown: '${0} 沒有參數 ${1}'
+  refused: '${0}：${1}'
+
+hidden:
+  field: '看不懂的欄位 ${0}，按鈕不顯示'
+
+warn:
+  unknownField: '略過看不懂的欄位 ${0}'
+  option: '${0} 的值 ${1} 無法使用，改用預設'
+  notUsed: '此外型不使用 ${0}，已略過'
+  entity: '外型 ${0} 不支援，改用內建造型'
+  skin: '造型 ${0} 無法使用（${1}），改用內建造型'
+  when: '出現時間格式不正確（${0}），不會出現'
+  keptOld: '沿用先前載入的 ${0} 版'
+
+err:
+  permission: '§c權限不足。'
+  usage: '§e用法請見 /npc help'
+  player: '§e請在遊戲內使用，或加上 at <世界> <x> <y> <z>'
+  placement: '§e找不到擺放編號 ${0}'
+  packUnknown: '§e找不到角色包 ${0}'
+  world: '§e世界 ${0} 未載入'
+  number: '§e數值 ${0} 不正確'
+  id: '§e編號 ${0} 不正確，只能用小寫英文、數字與連字號，最多 40 字'
+  taken: '§e編號 ${0} 已使用'
+  full: '§e已達擺放上限 ${0}'
+  name: '§e名稱需為 1 到 48 字'
+  time: '§e時間 ${0} 不正確，例：2027-01-01 或 2027-01-01T18:00'
+  when: '§e${0} 的出現時間格式不正確，請先修正 npcs.yml 再執行 /npc reload'
+  other: '${0}'
+  yaml: 'YAML 格式錯誤：${0}'
+  pack:
+    missing: '缺少欄位 ${0}'
+    id: 'id ${0} 不正確，需為小寫英文開頭且與資料夾同名'
+    uuid: 'uuid ${0} 不正確'
+    version: '版本 ${0} 不正確，需為三段數字'
+    format: '不支援的 format ${0}，可能需要更新插件'
+    name: name 需為 1 到 48 字的文字
+    text: '${0} 需為文字或文字清單'
+    buttons: '按鈕需為清單，每層最多 ${0} 個'
+    depth: '子選單最多 ${0} 層'
+    button: '按鈕 ${0} 的 ${1} 不正確'
+    kind: '按鈕 ${0} 需在 action、buttons、text 中恰好填一項'
+    when: '按鈕 ${0} 的時間規則不正確：${1}'
+  zip:
+    structure: ZIP 內需恰好一個角色包資料夾，且含 npc.yml
+    entry: '不接受的路徑 ${0}'
+    size: 項目超過 1024 個或解壓超過 32 MiB
+    link: 不接受連結
+    uuidTaken: 'uuid 已由角色包 ${0} 使用'
+    otherUuid: '${0} 已有 uuid 不同的角色包'
+    edited: '${0} 在伺服器上改過，保留不更新'
+  file:
+    format: '不支援的 format ${0}'
+    row: '${0} 不正確'
+    read: '無法讀取：${0}'
+    write: '§c無法存檔：${0}'
+    changed: '§enpcs.yml 已被外部修改，未存檔。請先執行 /npc reload'
+
+log:
+  timezone: '時區 ${0} 不正確，使用 Asia/Taipei'
+  commandTaken: '/npc 已由其他插件使用，可改用 /tokanpc:npc'
+  packsUnreadable: '角色包資料夾無法讀取：${0}'
+  pack: '角色包 ${0}：${1}'
+  placement: '擺放 ${0}：${1}'
+  placementsUnreadable: 'npcs.yml 讀取失敗，沿用記憶體內容：${0}'
+  packMissing: '擺放 ${0} 缺少角色包 ${1}，暫不出現'
+  spawnFailed: '擺放 ${0} 無法產生：${1}'
+  actionFailed: '${0} 執行失敗：${1}'

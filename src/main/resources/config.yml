@@ -1,0 +1,10 @@
+# 語系：zh-TW 或 en-US。覆寫文字時，將同名檔放在 lang/ 內。
+language: zh-TW
+# 時間規則（when）省略 zone 時使用的時區。
+timezone: Asia/Taipei
+# 擺放數量上限。
+max-npcs: 100
+# 角色轉頭看玩家的距離（格）。
+look-radius: 5
+# 回覆選單時，玩家與角色的最遠距離（格）。
+menu-distance: 8

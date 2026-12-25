@@ -1,0 +1,164 @@
+# tokaNPC English texts. To change one, put a file with the same name in plugins/tokaNPC/lang/ with only that key.
+# ${0}, ${1} and so on are filled in by the plugin.
+
+cmd:
+  description: Guide and administration of roles
+  intro:
+    - '§bClick a role to read its guide or use its services.'
+    - '§7/npc help shows the commands'
+
+# Each line is "audience|text": all for everybody, admin for administrators.
+help:
+  title: '§6Role commands §7(<required>, [optional])'
+  page: '§7Page ${0}/${1} · /npc ${2} <page>'
+  lines:
+    - 'all|§e/npc help [page] §7- Commands'
+    - 'admin|§e/npc list [page] §7- Placements'
+    - 'admin|§e/npc info <id> §7- Position, state and buttons'
+    - 'admin|§e/npc place <pack> [id] §7- Place at your feet, facing your way'
+    - 'admin|§e/npc place <pack> [id] at <world> <x> <y> <z> [yaw] §7- Place at a position'
+    - 'admin|§e/npc move <id> [at <world> <x> <y> <z> [yaw]] §7- Move to your feet or a position'
+    - 'admin|§e/npc turn <id> [yaw] §7- Turn your way or to an angle'
+    - 'admin|§e/npc tp <id> §7- Go there'
+    - 'admin|§e/npc show|hide <id> §7- Show or hide'
+    - 'admin|§e/npc name <id> <name|-> §7- Override the name, - restores it'
+    - 'admin|§e/npc time <id> <from|-> <until|-> §7- When it is there, like 2027-01-01 or 2027-01-01T18:00'
+    - 'admin|§e/npc remove <id> [confirm] §7- Remove'
+    - 'admin|§e/npc pack list|reload §7- List packs, install and read them again'
+    - 'admin|§e/npc pack check <pack> §7- Check appearance and buttons'
+    - 'admin|§e/npc pack-set <id> <pack> §7- Change the pack'
+    - 'admin|§e/npc actions §7- Actions and conditions of other plugins'
+    - 'admin|§e/npc reload §7- Read settings, packs and placements again'
+    - 'admin|§e/npc status §7- Totals'
+
+menu:
+  use: Talk
+  say: '${0}§r: ${1}'
+  back: Back
+  next: 'Next (${0}/${1})'
+  previous: 'Previous (${0}/${1})'
+  unavailable: '§eNot available right now.'
+  expired: '§eThis menu has expired. Click the role again.'
+  far: '§eToo far away. Move closer to the role.'
+
+# ${0} = ID, ${1} = position, ${2} = pack
+msg:
+  placed: '§bPlaced §a${0}§b (${2}) at §a${1}'
+  moved: '§bMoved §a${0} §bto §a${1}'
+  turned: '§bTurned: §a${0}'
+  shown: '§bShown: §a${0}'
+  hidden: '§bHidden: §a${0}'
+  named: '§bName updated: §a${0}'
+  packSet: '§b${0} now uses the pack §a${2}'
+  timed: '§bPeriod updated: §a${0}'
+  confirmRemove: '§eRemove ${0} (${1})? To confirm: /npc remove ${0} confirm'
+  removed: '§bRemoved: §a${0}'
+  reloaded: '§bSettings, packs and placements were read again.'
+  reloadedPartly: '§eThe placements could not be read and stay as they were; see the console. The rest was read again.'
+  status: '§bPacks §a${0}§b, placements §a${1}§b/${2}, present §a${3}§b, actions §a${4}§b, conditions §a${5}'
+
+list:
+  title: '§6Placements §7(${0})'
+  row: '§a${0} §7${1} §b${2} §7· ${3}'
+  empty: '§7Nothing placed yet. Use /npc place <pack>'
+
+state:
+  live: present
+  waiting: waiting for the chunk
+  hidden: hidden
+  noPack: pack missing
+  badWhen: invalid time rule
+  notNow: outside its time
+
+info:
+  head: '§a${0} §7${1} §b${2} §7yaw ${3} · ${4}'
+  name: '§7Name override: §r${0}'
+  when: '§7Time rule: ${0}'
+  buttonOk: '§7Button ${0} §r${1} §aOK'
+  buttonBad: '§7Button ${0} §e${1}'
+
+pack:
+  title: '§6Role packs §7(${0})'
+  row: '§a${0} §7${1} §r${2} §7looks like ${3}, notes: ${4}'
+  reloaded: '§bPacks read again: §a${0}'
+  checked: '§6${0} §7${1}'
+  note: '§e${0}'
+
+actions:
+  row: '§a${0} §b${1} §e${2} §7${3} (${4})'
+  condition: '§a${0} §7condition §e${1} §7${2} (${3})'
+  empty: '§7No plugin offers an action.'
+
+check:
+  action: 'action ${0} is not registered; is its plugin enabled?'
+  condition: 'condition ${0} is not registered; is its plugin enabled?'
+  missing: '${0} needs the argument ${1}'
+  unknown: '${0} has no argument ${1}'
+  refused: '${0}: ${1}'
+
+hidden:
+  field: 'unknown field ${0}, the button is not shown'
+
+warn:
+  unknownField: 'unknown field ${0} ignored'
+  option: '${0}: ${1} cannot be used, using the default'
+  notUsed: 'this appearance does not use ${0}, ignored'
+  entity: 'appearance ${0} is not supported, using the built-in skin'
+  skin: 'skin ${0} cannot be used (${1}), using the built-in skin'
+  when: 'invalid time rule (${0}), it will not appear'
+  keptOld: 'keeping version ${0} that was loaded before'
+
+err:
+  permission: '§cNo permission.'
+  usage: '§eSee /npc help'
+  player: '§eUse this in the game, or add at <world> <x> <y> <z>'
+  placement: '§eNo placement ${0}'
+  packUnknown: '§eNo pack ${0}'
+  world: '§eWorld ${0} is not loaded'
+  number: '§eInvalid number ${0}'
+  id: '§eInvalid ID ${0}: lower case letters, digits and hyphens only, up to 40'
+  taken: '§eID ${0} is in use'
+  full: '§eThe limit of ${0} placements is reached'
+  name: '§eA name has 1 to 48 characters'
+  time: '§eInvalid time ${0}, use 2027-01-01 or 2027-01-01T18:00'
+  when: '§eThe time rule of ${0} is invalid; correct npcs.yml and run /npc reload'
+  other: '${0}'
+  yaml: 'invalid YAML: ${0}'
+  pack:
+    missing: 'field ${0} is missing'
+    id: 'invalid id ${0}: it starts with a lower case letter and equals the folder name'
+    uuid: 'invalid uuid ${0}'
+    version: 'invalid version ${0}, three numbers expected'
+    format: 'unsupported format ${0}, a newer plugin may be needed'
+    name: name must be a text of 1 to 48 characters
+    text: '${0} must be a text or a list of texts'
+    buttons: 'buttons must be a list, at most ${0} on a level'
+    depth: 'at most ${0} levels of buttons'
+    button: 'button ${0}: invalid ${1}'
+    kind: 'button ${0} needs exactly one of action, buttons and text'
+    when: 'button ${0}: invalid time rule: ${1}'
+  zip:
+    structure: the ZIP must hold exactly one pack folder with npc.yml
+    entry: 'path ${0} refused'
+    size: more than 1024 entries or 32 MiB unpacked
+    link: links are refused
+    uuidTaken: 'the uuid is used by pack ${0}'
+    otherUuid: 'there is a pack ${0} with another uuid'
+    edited: '${0} was edited on the server and is kept'
+  file:
+    format: 'unsupported format ${0}'
+    row: 'invalid ${0}'
+    read: 'cannot read: ${0}'
+    write: '§cCannot save: ${0}'
+    changed: '§enpcs.yml was changed by hand and was not overwritten. Run /npc reload first'
+
+log:
+  timezone: 'Invalid timezone ${0}, using Asia/Taipei'
+  commandTaken: '/npc belongs to another plugin; use /tokanpc:npc'
+  packsUnreadable: 'Cannot read the pack folder: ${0}'
+  pack: 'Pack ${0}: ${1}'
+  placement: 'Placement ${0}: ${1}'
+  placementsUnreadable: 'Cannot read npcs.yml, keeping what is in memory: ${0}'
+  packMissing: 'Placement ${0} lacks the pack ${1} and stays away'
+  spawnFailed: 'Placement ${0} could not appear: ${1}'
+  actionFailed: '${0} failed: ${1}'
