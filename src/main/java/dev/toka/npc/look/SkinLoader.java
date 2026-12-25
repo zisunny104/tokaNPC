@@ -54,8 +54,8 @@ final class SkinLoader {
         skin.setSkinData(image);
         skin.setSkinResourcePatch(slimArms ? Skin.GEOMETRY_CUSTOM_SLIM : Skin.GEOMETRY_CUSTOM);
         skin.setArmSize(slimArms ? "slim" : "wide");
-        // Not null: an empty geometry makes the client use its own humanoid.
-        skin.setGeometryData("{}");
+        // The client replaces a skin that comes without its model with a default character.
+        skin.setGeometryData(HumanoidModel.json(slimArms));
         skin.generateSkinId("tokaNPC");
         return skin;
     }
