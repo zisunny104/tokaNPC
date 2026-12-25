@@ -227,11 +227,13 @@ buttons:
 reactions:
   - on: near        # 玩家走近時；click 為點擊時
     play: wave      # wave 揮手、swing 揮一下手臂；可省略
+    sound: mob.cat.meow   # 原版音效，只給那位玩家聽；可省略
     say: [早啊！, 來聞香一下！]   # 只給那位玩家；可省略
     cooldown: 120   # 同一位玩家隔幾秒才會再觸發
 ```
 
-- `play` 與 `say` 至少寫一個。`play` 只適用玩家造型，生物只能用 `say`。
+- `play`、`sound`、`say` 至少寫一個。`play` 只適用玩家造型，生物用 `sound` 和 `say`。
+- `sound` 是原版音效名稱，例如 `mob.cat.meow`、`mob.wolf.bark`、`mob.cow.say`、`mob.chicken.say`；名稱打錯時只會沒有聲音。
 - 「走近」的距離是 `config.yml` 的 `look-radius`；離開超過再多 2 格才算走掉。
 - 可加 `when` 限定時段（寫法見 5.2）。
 - 寫錯的那一條會略過，`/npc pack check <角色包>` 會指出第幾條。

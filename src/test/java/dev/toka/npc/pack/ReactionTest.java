@@ -36,6 +36,12 @@ public class ReactionTest {
         assertEquals("<T:a>", role("title: T\n").display("", new NameStyle("${prefix}<${title}${name}>", ":", "")));
     }
 
+    @Test public void readsSounds() throws IOException {
+        var pack = role("entity: cat\nreactions:\n  - {on: click, sound: mob.cat.meow}\n");
+        assertEquals("mob.cat.meow", pack.reactions().get(0).sound());
+        assertTrue(role("reactions:\n  - {on: click, sound: 'Bad Name'}\n").reactions().isEmpty());
+    }
+
     @Test public void ownColoursWin() throws IOException {
         var pack = role("title: §6T\n");
         assertEquals("§d[§6T§6-§d§cRed§d]", pack.display("§cRed", NameStyle.DEFAULT).replace("§r", ""));

@@ -31,7 +31,7 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
     static final int FORMAT = 1, MAX_BUTTONS = 16, MAX_DEPTH = 3;
     private static final Set<String> FIELDS = Set.of("id", "uuid", "version", "format", "title", "name", "entity", "skin", "arms", "hand",
             "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "click", "buttons", "reactions");
-    private static final Set<String> REACTION_FIELDS = Set.of("on", "play", "say", "cooldown", "when");
+    private static final Set<String> REACTION_FIELDS = Set.of("on", "play", "sound", "say", "cooldown", "when");
     private static final Set<String> BUTTON_FIELDS = Set.of("label", "icon", "action", "args", "buttons", "require", "reply", "text", "permission", "when");
 
     public enum NameMode { ALWAYS, LOOK, NEVER }
@@ -69,9 +69,10 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
      *
      * @param on       near (a player walks up) or click
      * @param play     wave, swing or empty
+     * @param sound    a sound of the game such as mob.cat.meow, or empty
      * @param cooldown seconds before the same player causes it again
      */
-    public record Reaction(String on, String play, List<String> say, int cooldown, Schedule when) {}
+    public record Reaction(String on, String play, String sound, List<String> say, int cooldown, Schedule when) {}
 
     private static boolean shows(String text) {
         return !text.isBlank() && text.codePointCount(0, text.length()) <= 48 && text.chars().noneMatch(Character::isISOControl);
@@ -160,13 +161,15 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
         String play = row.get("play") == null ? "" : String.valueOf(row.get("play"));
         // Only a player model can move its arms.
         if (!("near".equals(on) || "click".equals(on)) || !play.isEmpty() && (!human || !Animations.has(play))) return null;
+        String sound = row.get("sound") == null ? "" : String.valueOf(row.get("sound"));
+        if (!sound.isEmpty() && !sound.matches("[a-z0-9_.]{1,64}")) return null;
         Object wait = row.get("cooldown") == null ? 0 : row.get("cooldown");
         if (!(wait instanceof Integer cooldown) || cooldown < 0) return null;
         if (row.get("when") instanceof Map<?, ?> rule && !rule.keySet().stream().allMatch(key -> Schedule.FIELDS.contains(String.valueOf(key)))) return null;
         try {
             List<String> say = lines(row.get("say"), "say");
-            if (play.isEmpty() && say.isEmpty()) return null;
-            return new Reaction((String) on, play, say, cooldown, Schedule.parse(row.get("when"), zone));
+            if (play.isEmpty() && sound.isEmpty() && say.isEmpty()) return null;
+            return new Reaction((String) on, play, sound, say, cooldown, Schedule.parse(row.get("when"), zone));
         } catch (IllegalArgumentException wrong) {
             return null;
         }

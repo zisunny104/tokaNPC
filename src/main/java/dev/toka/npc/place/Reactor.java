@@ -5,6 +5,7 @@ import cn.nukkit.entity.Entity;
 import cn.nukkit.event.EventHandler;
 import cn.nukkit.event.Listener;
 import cn.nukkit.event.player.PlayerQuitEvent;
+import cn.nukkit.network.protocol.PlaySoundPacket;
 import dev.toka.npc.entity.NpcEntity;
 import dev.toka.npc.look.Animations;
 import dev.toka.npc.pack.NpcPack;
@@ -74,6 +75,7 @@ public final class Reactor implements Listener {
             if (mine.getOrDefault(key, 0L) > now) continue;
             mine.put(key, now + one.cooldown() * 1000L);
             play(npc.entity(), one.play());
+            if (!one.sound().isEmpty()) sound(player, npc.entity(), one.sound());
             if (!one.say().isEmpty())
                 player.sendMessage(texts.text("menu.say", npc.role().name(), one.say().get(ThreadLocalRandom.current().nextInt(one.say().size()))));
         }
@@ -84,6 +86,18 @@ public final class Reactor implements Listener {
         var packet = Animations.packet(name, entity.getId());
         if (packet == null) return;
         for (Player viewer : entity.getViewers().values()) viewer.dataPacket(packet.clone());
+    }
+
+    /** Only the player who caused it hears it, from where the role stands. */
+    private void sound(Player player, Entity entity, String name) {
+        var packet = new PlaySoundPacket();
+        packet.name = name;
+        packet.x = entity.getFloorX();
+        packet.y = entity.getFloorY();
+        packet.z = entity.getFloorZ();
+        packet.volume = 1;
+        packet.pitch = 1;
+        player.dataPacket(packet);
     }
 
     @EventHandler public void onQuit(PlayerQuitEvent event) {
