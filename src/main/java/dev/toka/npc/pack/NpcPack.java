@@ -2,6 +2,7 @@ package dev.toka.npc.pack;
 
 import dev.toka.npc.look.Animations;
 import dev.toka.npc.look.Appearance;
+import dev.toka.npc.util.NameStyle;
 import dev.toka.npc.util.Note;
 import dev.toka.npc.util.Schedule;
 
@@ -79,13 +80,12 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
     public String id() { return identity.id(); }
 
     /**
-     * How the role is shown above its head and in chat: [title-name], as tokaDisplay writes a player in survival.
+     * How the role is shown above its head and in chat, like a player with a title.
      *
      * @param renamed the name its placement gives, or empty for the name of the pack
      */
-    public String display(String renamed) {
-        String shown = renamed.isEmpty() ? name : renamed;
-        return "§a[" + (title.isEmpty() ? "" : title + "§6-§a") + shown + "§a]";
+    public String display(String renamed, NameStyle style) {
+        return style.compose(title, renamed.isEmpty() ? name : renamed);
     }
 
     static Identity identity(Map<?, ?> data, String folder) {

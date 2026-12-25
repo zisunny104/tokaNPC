@@ -10,6 +10,7 @@ import cn.nukkit.math.Vector3;
 import cn.nukkit.plugin.Plugin;
 import dev.toka.npc.entity.NpcEntity;
 import dev.toka.npc.pack.PackRegistry;
+import dev.toka.npc.util.NameStyle;
 import dev.toka.npc.util.Note;
 import dev.toka.npc.util.Texts;
 import dev.toka.npc.util.WarnOnce;
@@ -23,6 +24,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /** Keeps exactly one entity for every placement that should be seen and whose chunk is loaded. Never loads a chunk. */
 public final class Spawner implements Listener {
@@ -31,16 +33,18 @@ public final class Spawner implements Listener {
     private final PlacementStore placements;
     private final Texts texts;
     private final Consumer<Note> warn;
+    private final Supplier<NameStyle> style;
     private final Map<String, NpcEntity> live = new HashMap<>();
     private final WarnOnce warned = new WarnOnce();
     private boolean queued;
 
-    public Spawner(Plugin plugin, PackRegistry packs, PlacementStore placements, Texts texts, Consumer<Note> warn) {
+    public Spawner(Plugin plugin, PackRegistry packs, PlacementStore placements, Texts texts, Consumer<Note> warn, Supplier<NameStyle> style) {
         this.plugin = plugin;
         this.packs = packs;
         this.placements = placements;
         this.texts = texts;
         this.warn = warn;
+        this.style = style;
     }
 
     /**
@@ -88,7 +92,7 @@ public final class Spawner implements Listener {
         FullChunk chunk = chunk(placement);
         PackRegistry.Loaded loaded = pack(placement);
         if (chunk == null || loaded == null) return;
-        String name = loaded.pack().display(placement.name());
+        String name = loaded.pack().display(placement.name(), style.get());
         String use = loaded.pack().useText().isEmpty() ? texts.text("menu.use") : loaded.pack().useText();
         var role = new NpcEntity.Role(placement.id(), loaded.pack(), loaded.look(), name, use);
         try {

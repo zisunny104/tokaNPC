@@ -1,5 +1,6 @@
 package dev.toka.npc.pack;
 
+import dev.toka.npc.util.NameStyle;
 import dev.toka.npc.util.YamlCodec;
 import org.junit.Test;
 
@@ -29,9 +30,10 @@ public class ReactionTest {
 
     @Test public void showsTitleAndName() throws IOException {
         var pack = role("title: Baker\n");
-        assertEquals("§a[Baker§6-§aa§a]", pack.display(""));
-        assertEquals("§a[Baker§6-§aMai§a]", pack.display("Mai"));
-        assertEquals("§a[a§a]", role("").display(""));
+        assertEquals("§a[Baker§6-§aa§a]", pack.display("", NameStyle.DEFAULT).replace("§r", ""));
+        assertEquals("§a[Baker§6-§aMai§a]", pack.display("Mai", NameStyle.DEFAULT).replace("§r", ""));
+        assertEquals("§a[§aa§a]", role("").display("", NameStyle.DEFAULT).replace("§r", ""));
+        assertEquals("<T:a>", role("title: T\n").display("", new NameStyle("${prefix}<${title}${name}>", ":", "")));
     }
 
     @Test public void skipsWhatItCannotRead() throws IOException {

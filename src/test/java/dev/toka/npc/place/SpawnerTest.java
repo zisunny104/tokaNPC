@@ -55,7 +55,7 @@ public class SpawnerTest {
         when(plugin.getServer()).thenReturn(server);
 
         var warnings = new ArrayList<String>();
-        var spawner = new Spawner(plugin, packs, placements, texts, note -> warnings.add(note.key()));
+        var spawner = new Spawner(plugin, packs, placements, texts, note -> warnings.add(note.key()), () -> dev.toka.npc.util.NameStyle.DEFAULT);
         spawner.check();
         spawner.check();
         verify(half, atLeastOnce()).close();

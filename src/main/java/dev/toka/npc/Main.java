@@ -22,6 +22,7 @@ import dev.toka.npc.place.Gaze;
 import dev.toka.npc.place.PlacementStore;
 import dev.toka.npc.place.Reactor;
 import dev.toka.npc.place.Spawner;
+import dev.toka.npc.util.NameStyle;
 import dev.toka.npc.util.Note;
 import dev.toka.npc.util.Permissions;
 import dev.toka.npc.util.Settings;
@@ -61,7 +62,7 @@ public final class Main extends PluginBase implements Listener {
         registry = new ActionRegistry(this::warn, this::onServerThread);
         packs = new PackRegistry(folder.resolve("npcs"), Main::item);
         placements = new PlacementStore(folder.resolve("npcs.yml"));
-        spawner = new Spawner(this, packs, placements, texts, this::warn);
+        spawner = new Spawner(this, packs, placements, texts, this::warn, this::nameStyle);
         var runner = new ActionRunner(registry, () -> settings, texts, Clock.systemUTC());
         menus = new MenuController(registry, runner, spawner, () -> settings, texts);
         reactor = new Reactor(spawner, () -> settings, texts, Clock.systemUTC());
@@ -145,6 +146,17 @@ public final class Main extends PluginBase implements Listener {
         spawner.refreshAll();
         command.refresh();
         return read;
+    }
+
+    /** The same settings a player's name tag is made from, so the two cannot drift apart. */
+    private NameStyle nameStyle() {
+        var usual = NameStyle.DEFAULT;
+        var display = getServer().getPluginManager().getPlugin("tokaDisplay");
+        var profiles = getServer().getPluginManager().getPlugin("tokaProfiles");
+        return new NameStyle(
+                display == null ? usual.format() : display.getConfig().getString("nametag.format", usual.format()),
+                profiles == null ? usual.suffix() : profiles.getConfig().getString("nametag.title-suffix", usual.suffix()),
+                display == null ? usual.colour() : display.getConfig().getString("nametag.mode-colors.survival", usual.colour()));
     }
 
     private void warn(Note note) { getLogger().warning(texts.text(note)); }
