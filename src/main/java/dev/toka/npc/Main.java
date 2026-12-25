@@ -156,7 +156,7 @@ public final class Main extends PluginBase implements Listener {
         return new NameStyle(
                 display == null ? usual.format() : display.getConfig().getString("nametag.format", usual.format()),
                 profiles == null ? usual.suffix() : profiles.getConfig().getString("nametag.title-suffix", usual.suffix()),
-                display == null ? usual.colour() : display.getConfig().getString("nametag.mode-colors.survival", usual.colour()));
+                settings.nameColour());
     }
 
     private void warn(Note note) { getLogger().warning(texts.text(note)); }

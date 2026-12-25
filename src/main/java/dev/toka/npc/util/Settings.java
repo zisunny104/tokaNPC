@@ -7,7 +7,7 @@ import java.time.ZoneId;
 import java.util.function.Consumer;
 
 /** The values of config.yml, brought into range. */
-public record Settings(ZoneId zone, int maxNpcs, double lookRadius, double menuDistance) {
+public record Settings(ZoneId zone, int maxNpcs, double lookRadius, double menuDistance, String nameColour) {
     private static final String ZONE = "Asia/Taipei";
 
     public static Settings read(Config config, Consumer<Note> warn) {
@@ -20,6 +20,6 @@ public record Settings(ZoneId zone, int maxNpcs, double lookRadius, double menuD
             warn.accept(new Note("log.timezone", name));
         }
         return new Settings(zone, Math.max(0, config.getInt("max-npcs", 100)), Math.clamp(config.getDouble("look-radius", 5), 0, 32),
-                Math.clamp(config.getDouble("menu-distance", 8), 2, 64));
+                Math.clamp(config.getDouble("menu-distance", 8), 2, 64), config.getString("name-colour", NameStyle.DEFAULT.colour()));
     }
 }

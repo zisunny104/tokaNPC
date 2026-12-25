@@ -40,7 +40,7 @@
 
 點一下（左鍵、右鍵或觸控按鈕），它會隨機說一句，只有您看得到。
 
-`name` 是名字，`title` 是稱號。頭頂和聊天都照玩家的樣子顯示 `[稱號-名字]`（沒有稱號時是 `[名字]`），格式直接取自 tokaDisplay 的 `nametag.format`（生存模式顏色）和 tokaProfiles 的 `nametag.title-suffix`，沒裝時用相同的預設；改完用 `/npc reload`：
+`name` 是名字，`title` 是稱號。頭頂和聊天都照玩家的樣子顯示 `[稱號-名字]`（沒有稱號時是 `[名字]`），格式直接取自 tokaDisplay 的 `nametag.format` 和 tokaProfiles 的 `nametag.title-suffix`，沒裝時用相同的預設。顏色是角色專用的 `config.yml` `name-colour`（預設 `§d`）；`title`、`name` 和 `/npc name` 取的名字可以自己寫色碼覆蓋。改完用 `/npc reload`：
 
 ```yaml
 title: 麵包師

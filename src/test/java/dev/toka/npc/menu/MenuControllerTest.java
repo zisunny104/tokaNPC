@@ -45,8 +45,8 @@ public class MenuControllerTest {
     private final AtomicReference<Boolean> open = new AtomicReference<>(true);
     private CompletableFuture<Map<String, String>> ending = CompletableFuture.completedFuture(Map.of("result", "done"));
     private final Clock clock = mock(Clock.class);
-    private final ActionRunner runner = new ActionRunner(actions, () -> new Settings(ZoneOffset.UTC, 100, 5, 8), texts, clock);
-    private final MenuController menus = new MenuController(actions, runner, spawner, () -> new Settings(ZoneOffset.UTC, 100, 5, 8), texts);
+    private final ActionRunner runner = new ActionRunner(actions, () -> new Settings(ZoneOffset.UTC, 100, 5, 8, "§d"), texts, clock);
+    private final MenuController menus = new MenuController(actions, runner, spawner, () -> new Settings(ZoneOffset.UTC, 100, 5, 8, "§d"), texts);
     private NpcEntity npc;
 
     @Before public void people() {

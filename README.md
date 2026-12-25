@@ -179,7 +179,7 @@ when:
 
 ## 設定
 
-`config.yml`：`language`、`timezone`、`max-npcs`、`look-radius`、`menu-distance`，說明見檔案內註解。文字可在 `plugins/tokaNPC/lang/` 放同名語系檔覆寫。
+`config.yml`：`language`、`timezone`、`max-npcs`、`look-radius`、`menu-distance`、`name-colour`，說明見檔案內註解。文字可在 `plugins/tokaNPC/lang/` 放同名語系檔覆寫。
 
 ## 相依與授權
 

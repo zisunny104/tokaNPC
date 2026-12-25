@@ -30,10 +30,15 @@ public class ReactionTest {
 
     @Test public void showsTitleAndName() throws IOException {
         var pack = role("title: Baker\n");
-        assertEquals("§a[Baker§6-§aa§a]", pack.display("", NameStyle.DEFAULT).replace("§r", ""));
-        assertEquals("§a[Baker§6-§aMai§a]", pack.display("Mai", NameStyle.DEFAULT).replace("§r", ""));
-        assertEquals("§a[§aa§a]", role("").display("", NameStyle.DEFAULT).replace("§r", ""));
+        assertEquals("§d[Baker§6-§da§d]", pack.display("", NameStyle.DEFAULT).replace("§r", ""));
+        assertEquals("§d[Baker§6-§dMai§d]", pack.display("Mai", NameStyle.DEFAULT).replace("§r", ""));
+        assertEquals("§d[§da§d]", role("").display("", NameStyle.DEFAULT).replace("§r", ""));
         assertEquals("<T:a>", role("title: T\n").display("", new NameStyle("${prefix}<${title}${name}>", ":", "")));
+    }
+
+    @Test public void ownColoursWin() throws IOException {
+        var pack = role("title: §6T\n");
+        assertEquals("§d[§6T§6-§d§cRed§d]", pack.display("§cRed", NameStyle.DEFAULT).replace("§r", ""));
     }
 
     @Test public void skipsWhatItCannotRead() throws IOException {
