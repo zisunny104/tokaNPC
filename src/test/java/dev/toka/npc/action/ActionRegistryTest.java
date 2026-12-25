@@ -1,4 +1,4 @@
-package dev.toka.npc.menu;
+package dev.toka.npc.action;
 
 import cn.nukkit.Player;
 import cn.nukkit.Server;
@@ -12,7 +12,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 
 import static org.junit.Assert.*;
@@ -20,7 +23,7 @@ import static org.mockito.Mockito.*;
 
 public class ActionRegistryTest {
     private final List<Note> warnings = new ArrayList<>();
-    private final ActionRegistry actions = new ActionRegistry(warnings::add);
+    private final ActionRegistry actions = new ActionRegistry(warnings::add, Runnable::run);
     private final Player player = mock(Player.class);
     private final Map<String, String> about = Map.of("npc.id", "demo-1");
     private final Plugin shop = plugin("shop"), other = plugin("other");
@@ -31,8 +34,16 @@ public class ActionRegistryTest {
         return plugin;
     }
 
-    private void register(Plugin owner, String id, BiPredicate<Player, Map<String, String>> available, BiPredicate<Player, Map<String, String>> run, String... required) {
+    private void register(Plugin owner, String id, BiPredicate<Player, Map<String, String>> available, BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run, String... required) {
         actions.register(new ActionRegistry.Action(owner, id, "Name", "Text", List.of(required), List.of("note"), available, run));
+    }
+
+    private static CompletionStage<Boolean> done(boolean worked) { return CompletableFuture.completedFuture(worked); }
+
+    private List<ActionRegistry.Outcome> run(String row) {
+        var out = new ArrayList<ActionRegistry.Outcome>();
+        actions.run(buttons(row).getFirst(), player, about, out::add);
+        return out;
     }
 
     private static List<NpcPack.Button> buttons(String rows) { return NpcPackTest.parse(NpcPackTest.HEAD + "buttons: [" + rows + "]").buttons(); }
@@ -41,11 +52,11 @@ public class ActionRegistryTest {
 
     @Test public void idsAreCheckedAndBelongToOnePlugin() {
         for (String id : List.of("open", "Shop.open", "s.open", "shop.o", "shop.open.now"))
-            assertThrows(id, IllegalArgumentException.class, () -> register(shop, id, null, (p, a) -> true));
-        register(shop, "shop.open", null, (p, a) -> true);
-        assertThrows(IllegalStateException.class, () -> register(other, "shop.open", null, (p, a) -> true));
-        register(plugin("shop"), "shop.open", null, (p, a) -> false);
-        assertEquals(ActionRegistry.Outcome.REFUSED, actions.run(buttons("{label: L, action: shop.open}").getFirst(), player, about));
+            assertThrows(id, IllegalArgumentException.class, () -> register(shop, id, null, (p, a) -> done(true)));
+        register(shop, "shop.open", null, (p, a) -> done(true));
+        assertThrows(IllegalStateException.class, () -> register(other, "shop.open", null, (p, a) -> done(true)));
+        register(plugin("shop"), "shop.open", null, (p, a) -> done(false));
+        assertEquals(List.of(ActionRegistry.Outcome.REFUSED), run("{label: L, action: shop.open}"));
         actions.unregister(other, "shop.open");
         assertEquals(1, actions.actions().size());
         actions.unregister(shop, "shop.open");
@@ -53,9 +64,9 @@ public class ActionRegistryTest {
     }
 
     @Test public void aDisabledPluginTakesItsOffersAway() {
-        register(shop, "shop.open", null, (p, a) -> true);
-        register(other, "other.open", null, (p, a) -> true);
-        actions.register(new ActionRegistry.Condition(shop, "shop.vip", "", List.of(), (p, a) -> true));
+        register(shop, "shop.open", null, (p, a) -> done(true));
+        register(other, "other.open", null, (p, a) -> done(true));
+        actions.register(new ActionRegistry.Condition(shop, "shop.vip", "", List.of(), List.of(), (p, a) -> true));
         assertTrue(usable("{label: L, action: shop.open, require: [{id: shop.vip}]}"));
         actions.drop(shop);
         assertFalse(usable("{label: L, action: shop.open}"));
@@ -64,7 +75,7 @@ public class ActionRegistryTest {
     }
 
     @Test public void buttonsShowOnlyWhenEverythingFits() {
-        register(shop, "shop.stall", (p, a) -> !a.get("stall").equals("closed"), (p, a) -> true, "stall");
+        register(shop, "shop.stall", (p, a) -> !a.get("stall").equals("closed"), (p, a) -> done(true), "stall");
         assertTrue(usable("{label: L, action: shop.stall, args: {stall: one}}"));
         assertFalse(usable("{label: L, action: shop.stall, args: {stall: closed}}"));
         assertFalse(usable("{label: L, action: shop.stall}"));
@@ -82,35 +93,77 @@ public class ActionRegistryTest {
     }
 
     @Test public void conditionsNeedTheirArgumentsAndMustAllHold() {
-        actions.register(new ActionRegistry.Condition(shop, "shop.level", "", List.of("min"), (p, a) -> Integer.parseInt(a.get("min")) <= 5));
+        actions.register(new ActionRegistry.Condition(shop, "shop.level", "", List.of("min"), List.of("max"), (p, a) -> Integer.parseInt(a.get("min")) <= 5));
         assertTrue(usable("{label: L, text: T, require: [{id: shop.level, args: {min: 5}}]}"));
         assertFalse(usable("{label: L, text: T, require: [{id: shop.level, args: {min: 5}}, {id: shop.level, args: {min: 6}}]}"));
         assertFalse(usable("{label: L, text: T, require: [{id: shop.level}]}"));
+        assertTrue(usable("{label: L, text: T, require: [{id: shop.level, args: {min: 5, max: 9}}]}"));
+        // A misspelled limit must not open the button to everybody.
+        assertFalse(usable("{label: L, text: T, require: [{id: shop.level, args: {min: 5, mxa: 9}}]}"));
         assertFalse(usable("{label: L, text: T, require: [{id: shop.level, args: {min: x}}]}"));
         assertEquals(1, warnings.size());
     }
 
     @Test public void callbacksGetTheirArgumentsAndCannotChangeThem() {
         var seen = new AtomicReference<Map<String, String>>();
-        register(shop, "shop.open", null, (p, a) -> { seen.set(a); return true; });
-        assertEquals(ActionRegistry.Outcome.DONE, actions.run(buttons("{label: L, action: shop.open, args: {page: 2}}").getFirst(), player, about));
+        register(shop, "shop.open", null, (p, a) -> { seen.set(a); return done(true); });
+        assertEquals(List.of(ActionRegistry.Outcome.DONE), run("{label: L, action: shop.open, args: {page: 2}}"));
         assertEquals(Map.of("page", "2", "npc.id", "demo-1"), seen.get());
         assertThrows(UnsupportedOperationException.class, () -> seen.get().put("x", "y"));
     }
 
     @Test public void failingCallbacksEndHereAndAreLoggedOnce() {
         register(shop, "shop.open", null, (p, a) -> { throw new IllegalStateException("broken"); });
-        register(shop, "shop.link", (p, a) -> { throw new NoSuchMethodError("gone"); }, (p, a) -> true);
-        var open = buttons("{label: L, action: shop.open}").getFirst();
+        register(shop, "shop.link", (p, a) -> { throw new NoSuchMethodError("gone"); }, (p, a) -> done(true));
         for (int i = 0; i < 3; i++) {
-            assertEquals(ActionRegistry.Outcome.FAILED, actions.run(open, player, about));
+            assertEquals(List.of(ActionRegistry.Outcome.FAILED), run("{label: L, action: shop.open}"));
             assertFalse(usable("{label: L, action: shop.link}"));
         }
         assertEquals(2, warnings.size());
     }
 
+    @Test public void theOutcomeComesWhenTheActionEnds() {
+        var ending = new AtomicReference<CompletableFuture<Boolean>>();
+        register(shop, "shop.pay", null, (p, a) -> { ending.set(new CompletableFuture<>()); return ending.get(); });
+        String pay = "{label: L, action: shop.pay}";
+        var paid = run(pay);
+        assertTrue(paid.isEmpty());
+        ending.get().complete(true);
+        assertEquals(List.of(ActionRegistry.Outcome.DONE), paid);
+        var dropped = run(pay);
+        ending.get().complete(null);
+        assertEquals(List.of(ActionRegistry.Outcome.DROPPED), dropped);
+        assertTrue(warnings.isEmpty());
+        var broken = run(pay);
+        ending.get().completeExceptionally(new IllegalStateException("no money left"));
+        assertEquals(List.of(ActionRegistry.Outcome.FAILED), broken);
+        assertEquals(1, warnings.size());
+        register(shop, "shop.pay", null, (p, a) -> null);
+        assertEquals(List.of(ActionRegistry.Outcome.FAILED), run(pay));
+    }
+
+    /** What a caller by reflection can get wrong: the compiler does not see it. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Test public void aWrongResultTypeIsAFailure() {
+        register(shop, "shop.old", null, (BiFunction) (p, a) -> true);
+        assertEquals(List.of(ActionRegistry.Outcome.FAILED), run("{label: L, action: shop.old}"));
+        register(shop, "shop.old", null, (BiFunction) (p, a) -> CompletableFuture.completedFuture("yes"));
+        assertEquals(List.of(ActionRegistry.Outcome.FAILED), run("{label: L, action: shop.old}"));
+    }
+
+    @Test public void resultsAreHandledOnTheServerThread() {
+        var tasks = new ArrayList<Runnable>();
+        var registry = new ActionRegistry(warnings::add, tasks::add);
+        registry.register(new ActionRegistry.Action(shop, "shop.open", "", "", List.of(), List.of(), null, (p, a) -> done(true)));
+        var out = new ArrayList<ActionRegistry.Outcome>();
+        registry.run(buttons("{label: L, action: shop.open}").getFirst(), player, about, out::add);
+        assertTrue(out.isEmpty());
+        tasks.getFirst().run();
+        assertEquals(List.of(ActionRegistry.Outcome.DONE), out);
+    }
+
     @Test public void theCheckNamesWhatIsWrong() {
-        register(shop, "shop.stall", null, (p, a) -> true, "stall");
+        register(shop, "shop.stall", null, (p, a) -> done(true), "stall");
         actions.check(shop, "shop.stall", args -> args.get("stall").equals("one") ? null : "no such stall");
         assertThrows(IllegalStateException.class, () -> actions.check(other, "shop.stall", args -> null));
         var problems = actions.problems(buttons("{label: A, action: shop.stall, args: {stall: one}}, {label: B, action: shop.stall, args: {stall: two}},"

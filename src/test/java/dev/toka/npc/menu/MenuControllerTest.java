@@ -6,6 +6,7 @@ import cn.nukkit.event.player.PlayerFormRespondedEvent;
 import cn.nukkit.form.window.FormWindowSimple;
 import cn.nukkit.level.Level;
 import cn.nukkit.plugin.Plugin;
+import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.entity.NpcEntity;
 import dev.toka.npc.pack.NpcPackTest;
 import dev.toka.npc.place.Spawner;
@@ -19,6 +20,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -30,13 +32,14 @@ import static org.mockito.Mockito.*;
 public class MenuControllerTest {
     private final Texts texts = mock(Texts.class);
     private final Spawner spawner = mock(Spawner.class);
-    private final ActionRegistry actions = new ActionRegistry(note -> fail(note.toString()));
+    private final ActionRegistry actions = new ActionRegistry(note -> fail(note.toString()), Runnable::run);
     private final Player player = mock(Player.class);
     private final Level level = mock(Level.class);
     private final List<FormWindowSimple> windows = new ArrayList<>();
     private final List<String> said = new ArrayList<>();
     private final AtomicInteger ran = new AtomicInteger();
     private final AtomicReference<Boolean> open = new AtomicReference<>(true);
+    private CompletableFuture<Boolean> ending = CompletableFuture.completedFuture(true);
     private final MenuController menus = new MenuController(actions, spawner, () -> new Settings(ZoneOffset.UTC, 100, 5, 8), texts);
     private NpcEntity npc;
 
@@ -51,7 +54,7 @@ public class MenuControllerTest {
         doAnswer(call -> said.add(call.getArgument(0))).when(player).sendMessage(anyString());
         Plugin shop = mock(Plugin.class);
         when(shop.getName()).thenReturn("shop");
-        actions.register(new ActionRegistry.Action(shop, "shop.open", "", "", List.of(), List.of(), (p, a) -> open.get(), (p, a) -> { ran.incrementAndGet(); return true; }));
+        actions.register(new ActionRegistry.Action(shop, "shop.open", "", "", List.of(), List.of(), (p, a) -> open.get(), (p, a) -> { ran.incrementAndGet(); return ending; }));
     }
 
     private void role(String more) {
@@ -82,6 +85,25 @@ public class MenuControllerTest {
         press(0);
         assertEquals(1, ran.get());
         assertEquals(List.of("menu.say"), said);
+    }
+
+    /** An action that asks or pays first: the role says nothing until it is settled, and then only when it worked. */
+    @Test public void theReplyWaitsForTheEndOfTheAction() {
+        role("buttons: [{label: B, action: shop.open, reply: Bye}]");
+        for (Boolean end : new Boolean[]{false, null, true}) {
+            ending = new CompletableFuture<>();
+            menus.open(player, npc);
+            press(0);
+            assertTrue(said.isEmpty());
+            ending.complete(end);
+        }
+        assertEquals(List.of("menu.say"), said);
+        ending = new CompletableFuture<>();
+        menus.open(player, npc);
+        press(0);
+        when(player.isOnline()).thenReturn(false);
+        ending.complete(true);
+        assertEquals(1, said.size());
     }
 
     @Test public void withoutUsableButtonsOnlyTheGreetingIsSaid() {

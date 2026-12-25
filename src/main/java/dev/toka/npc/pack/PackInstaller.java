@@ -98,7 +98,7 @@ public final class PackInstaller {
                 NpcPack.Identity installed;
                 try {
                     installed = identity(other);
-                } catch (Note.Refused unreadable) {
+                } catch (IOException | Note.Refused unreadable) {
                     continue; // it cannot be loaded either, so its UUID is not in use
                 }
                 if (installed.uuid().equals(incoming.uuid())) throw new Note.Refused("err.zip.uuidTaken", installed.id());

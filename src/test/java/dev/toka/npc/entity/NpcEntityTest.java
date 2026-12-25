@@ -109,7 +109,7 @@ public class NpcEntityTest {
     }
 
     @Test public void aCreatureRoleCanBeBuilt() {
-        var entity = (CreatureNpc) build("entity: cat\nvariant: 3\nsitting: true\nbaby: true\nname-visible: look");
+        var entity = (CreatureNpc) build("entity: cat\nvariant: 3\npose: sit\nbaby: true\nname-visible: look");
         assertEquals(Species.get("cat").networkId(), entity.getNetworkId());
         assertEquals(3, entity.getDataPropertyInt(Entity.DATA_VARIANT));
         assertTrue(entity.getDataFlag(Entity.DATA_FLAGS, Entity.DATA_FLAG_SITTING) && entity.getDataFlag(Entity.DATA_FLAGS, Entity.DATA_FLAG_TAMED)

@@ -10,13 +10,14 @@ import cn.nukkit.item.Item;
 import cn.nukkit.plugin.Plugin;
 import cn.nukkit.plugin.PluginBase;
 import dev.toka.i18n.Messages;
+import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.command.NpcCommand;
 import dev.toka.npc.entity.NpcEntity;
-import dev.toka.npc.menu.ActionRegistry;
 import dev.toka.npc.menu.ClickListener;
 import dev.toka.npc.menu.MenuController;
 import dev.toka.npc.pack.PackInstaller;
 import dev.toka.npc.pack.PackRegistry;
+import dev.toka.npc.place.Gaze;
 import dev.toka.npc.place.PlacementStore;
 import dev.toka.npc.place.Spawner;
 import dev.toka.npc.util.Note;
@@ -27,6 +28,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletionStage;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 
@@ -50,10 +53,10 @@ public final class Main extends PluginBase implements Listener {
         texts = new Texts(new Messages(getClass().getClassLoader(), getDataFolder().toPath(), getConfig().getString("language", "zh-TW"), getLogger()::warning));
         settings = Settings.read(getConfig(), this::warn);
         Path folder = getDataFolder().toPath();
-        registry = new ActionRegistry(this::warn);
+        registry = new ActionRegistry(this::warn, this::onServerThread);
         packs = new PackRegistry(folder.resolve("npcs"), Main::item);
         placements = new PlacementStore(folder.resolve("npcs.yml"));
-        spawner = new Spawner(this, packs, placements, () -> settings, texts, this::warn);
+        spawner = new Spawner(this, packs, placements, texts, this::warn);
         menus = new MenuController(registry, spawner, () -> settings, texts);
         instance = this;
         readPacks();
@@ -75,7 +78,7 @@ public final class Main extends PluginBase implements Listener {
             spawner.check();
             menus.purge();
         }, 100, 100);
-        scheduler.scheduleDelayedRepeatingTask(this, spawner::look, 5, 5);
+        scheduler.scheduleDelayedRepeatingTask(this, new Gaze(spawner, placements, () -> settings)::turn, 5, 5);
     }
 
     /** The classes are replaced on a reload, after which an old entity is no longer known as a role: all must go now. */
@@ -137,8 +140,15 @@ public final class Main extends PluginBase implements Listener {
 
     private void warn(Note note) { getLogger().warning(texts.text(note)); }
 
+    /** Results of actions may come from any thread, and after this plugin stopped. */
+    private void onServerThread(Runnable task) {
+        if (!isEnabled()) return;
+        if (getServer().isPrimaryThread()) task.run();
+        else getServer().getScheduler().scheduleTask(this, () -> { if (isEnabled()) task.run(); });
+    }
+
     private boolean announce(Player player, NpcEntity npc) {
-        var click = new NpcClickEvent(player, npc.role().placement(), npc.role().pack().id(), npc.entity());
+        var click = new NpcClickEvent(player, npc.role().id(), npc.role().pack().id(), npc.entity());
         getServer().getPluginManager().callEvent(click);
         return !click.isCancelled();
     }
@@ -168,18 +178,26 @@ public final class Main extends PluginBase implements Listener {
      * @param required  names of the arguments a button must give
      * @param optional  names of the arguments it may give
      * @param available whether the button is shown now; must be quick and touch no files; may be null
-     * @param run       runs when a player presses the button; returns whether it worked, and tells the player when not
+     * @param run       runs on the server thread when a player presses the button. The stage it returns ends when the matter is
+     *                  settled, on any thread: true when it worked, which makes the role say its reply; false when it did not and
+     *                  the player has been told why; null when the player dropped it, such as by closing a window. An action that
+     *                  knows at once returns CompletableFuture.completedFuture(true). A stage that never ends does no harm.
      */
     public static void registerAction(Plugin owner, String id, String name, String description, String[] required, String[] optional,
-                                      BiPredicate<Player, Map<String, String>> available, BiPredicate<Player, Map<String, String>> run) {
+                                      BiPredicate<Player, Map<String, String>> available,
+                                      BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run) {
         service().register(new ActionRegistry.Action(owner, id, name, description, words(required), words(optional), available, run));
     }
 
     public static void unregisterAction(Plugin owner, String id) { service().unregister(owner, id); }
 
-    /** Registers a condition for the require list of buttons; the same rules as for actions. The test must be quick and touch no files. */
-    public static void registerCondition(Plugin owner, String id, String description, String[] required, BiPredicate<Player, Map<String, String>> test) {
-        service().register(new ActionRegistry.Condition(owner, id, description, words(required), test));
+    /**
+     * Registers a condition for the require list of buttons; the same rules as for actions. The test must be quick and touch no files.
+     * A button that gives an argument named in neither list is not shown.
+     */
+    public static void registerCondition(Plugin owner, String id, String description, String[] required, String[] optional,
+                                         BiPredicate<Player, Map<String, String>> test) {
+        service().register(new ActionRegistry.Condition(owner, id, description, words(required), words(optional), test));
     }
 
     /** Optional, after the action: looks at the arguments of a button for /npc pack check; null when they are right, else the reason. */

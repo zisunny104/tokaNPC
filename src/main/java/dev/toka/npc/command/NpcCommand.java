@@ -8,7 +8,7 @@ import cn.nukkit.command.data.CommandDataVersions;
 import cn.nukkit.level.Level;
 import cn.nukkit.level.Location;
 import dev.toka.i18n.Pager;
-import dev.toka.npc.menu.ActionRegistry;
+import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.pack.NpcPack;
 import dev.toka.npc.pack.PackRegistry;
 import dev.toka.npc.place.Placement;
@@ -139,7 +139,7 @@ public final class NpcCommand extends Command {
                 sender.sendMessage(texts.text(read ? "msg.reloaded" : "msg.reloadedPartly"));
             }
             case "status" -> sender.sendMessage(texts.text("msg.status", packs.all().size(), placements.all().size(),
-                    settings.get().maxNpcs(), spawner.count(), actions.actions().size(), actions.conditions().size()));
+                    settings.get().maxNpcs(), spawner.present().size(), actions.actions().size(), actions.conditions().size()));
             default -> throw new Note.Refused("err.usage");
         }
     }
@@ -361,7 +361,7 @@ public final class NpcCommand extends Command {
         for (var action : actions.actions())
             lines.add(texts.text("actions.row", action.id(), action.name(), args(action.required(), action.optional()), action.description(), action.owner().getName()));
         for (var condition : actions.conditions())
-            lines.add(texts.text("actions.condition", condition.id(), args(condition.required(), List.of()), condition.description(), condition.owner().getName()));
+            lines.add(texts.text("actions.condition", condition.id(), args(condition.required(), condition.optional()), condition.description(), condition.owner().getName()));
         if (lines.isEmpty()) lines.add(texts.text("actions.empty"));
         lines.forEach(sender::sendMessage);
     }

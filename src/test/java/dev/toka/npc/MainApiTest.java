@@ -3,11 +3,14 @@ package dev.toka.npc;
 import cn.nukkit.Player;
 import cn.nukkit.Server;
 import cn.nukkit.plugin.Plugin;
-import dev.toka.npc.menu.ActionRegistry;
+import dev.toka.npc.action.ActionRegistry;
 import org.junit.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 
 import static org.junit.Assert.*;
@@ -15,7 +18,7 @@ import static org.mockito.Mockito.*;
 
 /** The public methods as other plugins use them. */
 public class MainApiTest {
-    private final ActionRegistry actions = new ActionRegistry(note -> fail(note.toString()));
+    private final ActionRegistry actions = new ActionRegistry(note -> fail(note.toString()), Runnable::run);
     private final Plugin shop = mock(Plugin.class);
 
     /** The way another plugin calls: no class of tokaNPC on its side, only a lambda. */
@@ -23,8 +26,9 @@ public class MainApiTest {
         when(shop.getName()).thenReturn("shop");
         Class<?> api = Class.forName("dev.toka.npc.Main");
         var register = api.getMethod("registerAction", Plugin.class, String.class, String.class, String.class,
-                String[].class, String[].class, BiPredicate.class, BiPredicate.class);
-        BiPredicate<Player, Map<String, String>> run = (p, args) -> true;
+                String[].class, String[].class, BiPredicate.class, BiFunction.class);
+        BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run = (p, args) -> CompletableFuture.completedFuture(true);
+        BiPredicate<Player, Map<String, String>> test = (p, args) -> true;
         Object[] call = {shop, "shop.open", "Open", "Opens", new String[0], new String[0], null, run};
         var early = assertThrows(java.lang.reflect.InvocationTargetException.class, () -> register.invoke(null, call));
         assertTrue(early.getCause() instanceof IllegalStateException);
@@ -39,9 +43,10 @@ public class MainApiTest {
         try {
             register.invoke(null, call);
             assertEquals(List.of("shop.open"), api.getMethod("actions").invoke(null));
-            api.getMethod("registerCondition", Plugin.class, String.class, String.class, String[].class, BiPredicate.class)
-                    .invoke(null, shop, "shop.vip", "VIP", null, run);
+            api.getMethod("registerCondition", Plugin.class, String.class, String.class, String[].class, String[].class, BiPredicate.class)
+                    .invoke(null, shop, "shop.vip", "VIP", null, new String[]{"level"}, test);
             assertEquals("shop.vip", actions.conditions().getFirst().id());
+            assertEquals(List.of("level"), actions.conditions().getFirst().optional());
             when(server.isPrimaryThread()).thenReturn(false);
             assertThrows(java.lang.reflect.InvocationTargetException.class, () -> register.invoke(null, call));
         } finally {

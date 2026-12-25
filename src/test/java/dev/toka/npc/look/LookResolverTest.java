@@ -102,13 +102,13 @@ public class LookResolverTest {
     }
 
     @Test public void optionsThatDoNotFitAreIgnoredWithAWarning() {
-        Look cat = look("entity: minecraft:cat\nvariant: 3\nsitting: true\nbaby: true\nscale: 2");
+        Look cat = look("entity: minecraft:cat\nvariant: 3\npose: sit\nbaby: true\nscale: 2");
         assertTrue(notes.isEmpty());
         assertEquals(3, cat.variant());
         assertEquals(1, cat.shownScale(), 0);
         assertEquals(0, look("entity: cat\nvariant: 99").variant());
         assertEquals(List.of("warn.option"), keys());
-        assertFalse(look("entity: cow\nsitting: true\nhand: minecraft:bread").sitting());
+        assertFalse(look("entity: cow\npose: sit\nhand: minecraft:bread").sitting());
         assertEquals(List.of("warn.notUsed", "warn.option"), keys());
         Look player = look("hand: minecraft:bread\narmor: {head: minecraft:nothing, feet: minecraft:bread}");
         assertNotNull(player.hand());

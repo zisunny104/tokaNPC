@@ -125,10 +125,10 @@ public class PlacementStoreTest {
     }
 
     @Test public void rolesFaceThePlayer() {
-        assertArrayEquals(new double[]{0, 0}, Spawner.facing(0, 0, 5), 0.01);
-        assertArrayEquals(new double[]{270, 0}, Spawner.facing(5, 0, 0), 0.01);
-        assertArrayEquals(new double[]{90, 0}, Spawner.facing(-5, 0, 0), 0.01);
-        assertArrayEquals(new double[]{180, -45}, Spawner.facing(0, 5, -5), 0.01);
-        assertArrayEquals(new double[]{0, 0}, Spawner.facing(0, 0, 0), 0.01);
+        assertArrayEquals(new double[]{0, 0}, Gaze.facing(0, 0, 5), 0.01);
+        assertArrayEquals(new double[]{270, 0}, Gaze.facing(5, 0, 0), 0.01);
+        assertArrayEquals(new double[]{90, 0}, Gaze.facing(-5, 0, 0), 0.01);
+        assertArrayEquals(new double[]{180, -45}, Gaze.facing(0, 5, -5), 0.01);
+        assertArrayEquals(new double[]{0, 0}, Gaze.facing(0, 0, 0), 0.01);
     }
 }

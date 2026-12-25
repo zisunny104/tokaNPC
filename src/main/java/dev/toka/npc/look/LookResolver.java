@@ -25,7 +25,7 @@ public final class LookResolver {
         ignored("baby", wanted.baby(), warn);
         ignored("variant", wanted.variant() != 0, warn);
         ignored("color", wanted.color() != 0, warn);
-        ignored("sitting", wanted.sitting(), warn);
+        ignored("pose", wanted.sitting(), warn);
         var armor = new HashMap<Integer, Item>();
         wanted.armor().forEach((slot, id) -> {
             Item item = item("armor." + slot, id, items, warn);
@@ -44,7 +44,12 @@ public final class LookResolver {
                 keep("baby", wanted.baby(), species.baby(), false, warn),
                 keep("variant", wanted.variant(), wanted.variant() < species.variants(), 0, warn),
                 keep("color", wanted.color(), species.color() && wanted.color() < 16, 0, warn),
-                keep("sitting", wanted.sitting(), species.sits(), false, warn), wanted.scale());
+                sits(species, wanted, warn), wanted.scale());
+    }
+
+    private static boolean sits(Species species, Appearance wanted, Consumer<Note> warn) {
+        if (wanted.sitting() && !species.sits()) warn.accept(new Note("warn.option", "pose", "sit"));
+        return wanted.sitting() && species.sits();
     }
 
     private static Item item(String option, String id, Function<String, Item> items, Consumer<Note> warn) {

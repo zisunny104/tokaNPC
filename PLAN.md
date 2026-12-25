@@ -26,17 +26,19 @@
 | `util` | `Schedule` 時間規則、`Note` 可翻譯的提示、`Texts` 語系、`Settings`、`Permissions`、`WarnOnce`、`YamlCodec` | 無 |
 | `look` | `Appearance` 角色包寫的外型 → `LookResolver` 判定 → `Look` 實際顯示；`SkinLoader`、`Species` | util |
 | `pack` | `NpcPack`、`PackRegistry`、`PackInstaller` | look、util |
+| `action` | `ActionRegistry`：其他插件註冊的動作與條件 | pack、util |
 | `entity` | `NpcEntity` 共同介面、`HumanNpc`、`CreatureNpc`、`EntityRules` 共同行為 | pack、look |
-| `place` | `Placement`、`PlacementStore`、`Spawner` | entity、pack、util |
-| `menu` | `ClickListener`、`MenuController`、`ActionRegistry` | place、entity、pack、util |
-| `command` | `NpcCommand`、`Completion` | menu、place、pack、util |
+| `place` | `Placement`、`PlacementStore`、`Spawner` 生成與補回、`Gaze` 轉頭 | entity、pack、util |
+| `menu` | `ClickListener`、`MenuController` | place、entity、action、pack、util |
+| `command` | `NpcCommand`、`Completion` | place、action、pack、util |
 | 根 | `Main`（組裝、生命週期、公開 API）、`NpcClickEvent` | 全部 |
 
 - 其他套件不使用 `Main`；需要的物件由建構子傳入，需要 `Main` 處理的事以介面或函式傳入。
 - 對外只保證 `Main` 的公開靜態方法與 `NpcClickEvent`；其他 `public` 只供跨套件使用。
 - 字尾說明職責：`Registry` 登記、`Store` 存檔、`Loader` 讀取、`Resolver` 判定、`Listener` 接事件、`Installer` 安裝、`Controller` 處理視窗流程、`Codec` 轉換格式。不使用只差一個 s 的名稱。
 - 兩種實體的核心父類別不同，父類別已有的方法優先於介面預設方法，所以各自覆寫，內容只轉呼叫 `EntityRules` 或回傳固定值。
-- 之後的類別：`place` 放 `Walker`、`WalkPath`；`entity` 放 `ModelNpc`；管理視窗 `AdminWindow` 放 `command`。
+- 角色在世界中的編號是 `NpcEntity.Role.id()`，選單、事件與 `npc.id` 都用它：擺放的角色為擺放編號，臨時角色（D1）為 `<插件>:<序號>`。
+- 之後的類別：`look` 放姿勢與動畫的登記；`place` 放 `Reactor`（反應）、`Walker`、`WalkPath`；`entity` 放 `ModelNpc`；管理視窗 `AdminWindow` 放 `command`。`action` 在 `place` 之下，反應的 `require` 才能直接使用。
 
 專案設定比照 tokaSigns 的 `pom.xml`（Java 21、JUnit 4、shade 重新定位 tokaI18n 與 SnakeYAML），不需要 tokaStorage。`plugin.yml` 使用 `load: POSTWORLD`，只宣告權限；指令在程式內註冊。授權 GPL-3.0。
 
@@ -46,7 +48,8 @@
 
 | 積木 | 決定什麼 | 寫在哪 |
 | --- | --- | --- |
-| 外型 | 玩家造型或生物、手持物 | 角色包 |
+| 外型與姿勢 | 玩家造型或生物、手持物、坐姿 | 角色包 |
+| 反應 | 靠近、點擊、成功時的表現（第 2.2 節） | 角色包 |
 | 內容 | 招呼語、按鈕；按鈕是「說話」或「呼叫動作」 | 角色包 |
 | 條件 `require` | 其他插件判斷的前提，例如持有物品、任務進度 | 各插件註冊的條件 |
 | 時間規則 `when` | 什麼時候出現、按鈕什麼時候有 | 角色包的按鈕、擺放資料 |
@@ -82,24 +85,44 @@ when:
 
 tokaRewards 的活動週期增加 `window`（A14）：`times` 裡每個時段各可領 `limit` 次，錯過不補。原本的 `once`、`daily` 不變。
 
-## 2.9 姿勢與動作（尚未實作，排在走動之前）
+## 2.2 姿勢與反應
 
-| 種類 | 意思 |
-| --- | --- |
-| 長期姿勢 `poses` | 一直維持；每條可加 `when`，多條符合時取第一條 |
-| 觸發動作 `reactions` | `on: near\|click\|success\|refused` 時做一次，有 `cooldown`，做完回到長期姿勢 |
+`pose` 目前只有 `stand`、`sit`；其餘尚未實作，排在走動之前。
+
+| 種類 | 欄位 | 意思 | 誰看得到 | 可用的限制 |
+| --- | --- | --- | --- | --- |
+| 姿勢 | `pose` | 一直維持。一個名稱，或一份清單；清單取第一條符合的，都不符合時站立 | 所有人 | `when` |
+| 反應 | `reactions` | 某件事發生時做一次，做完回到姿勢 | 所有人；`say` 只給觸發的玩家 | `when`、`require`、`cooldown` |
 
 ```yaml
-poses:
-  - do: sleep
-    when: {times: ['22:00-06:00']}
-  - do: sneak
+pose:
+  - {name: sleep, when: {times: ['22:00-06:00']}}
+  - sneak
 reactions:
-  - {on: near, do: wave, cooldown: 30s}
-  - {on: success, do: clap}
+  - {on: near, play: wave, say: 歡迎光臨。, cooldown: 30}
+  - {on: success, play: clap}
 ```
 
-姿勢以名稱登記（蹲、坐、睡、揮手、表情、原版動畫），新增一種不改角色包格式；不支援該外型的姿勢忽略並警告一行。核心有 `EmotePacket`、`AnimateEntityPacket`、`AnimatePacket`、`EntityEventPacket`；客戶端實際表現需遊戲內確認。
+用詞固定，避免混淆：
+
+| 詞 | 只指 |
+| --- | --- |
+| 動作（`action`） | 其他插件註冊、玩家按下按鈕才執行的業務 |
+| 姿勢（`pose`） | 長期維持的樣子 |
+| 反應（`reactions`） | 觸發後的一次性表現 |
+| 動畫（`play`） | 反應播放的內容，如揮手、拍手 |
+
+規則：
+
+- 觸發 `on`：`near` 玩家走進 `look-radius` 的那一刻；`click` 點擊且未被取消；`success`、`refused` 按鈕動作的結果（第 6 節），玩家自行放棄時兩者都不觸發。
+- 每條反應至少有 `play` 或 `say` 一項。反應不能執行動作：扣款、發獎只能由玩家按按鈕開始。
+- `cooldown` 為秒數，每位玩家分開計算；離線即清除。
+- 姿勢所有人都看得到，沒有特定玩家，因此不能用 `require`。
+- 既有欄位不變：`greeting` 是選單內文，`reply` 是單一按鈕成功後的話，`look-at-player` 是持續的轉頭。反應不取代它們。
+- 含未知欄位的姿勢或反應略過並警告一行，不影響整包；`on` 不認得時相同。含 `.` 的 `on`（如 `train.arrive`）保留給日後由插件觸發。
+- 與走動同時存在時，依序為：坐、睡等不能移動的姿勢成立時停在原地；有人靠近、開著選單或播放反應時暫停；其餘時間走動。姿勢 `sneak` 可以邊走邊維持。睡覺時不轉頭。
+
+姿勢與動畫各以名稱登記在 `look`，新增一種只加一列資料，不改角色包格式；不支援該外型時忽略並警告一行。核心有 `EmotePacket`、`AnimateEntityPacket`、`AnimatePacket`、`EntityEventPacket`；客戶端實際表現需遊戲內確認。
 
 ## 3. 角色包
 
@@ -132,7 +155,7 @@ baker/
 | `baby` | 否 | `false` | 幼體，只用於生物 |
 | `variant` | 否 | `0` | 變種編號，只用於生物 |
 | `color` | 否 | `0` | 顏色 0–15，用於羊毛等 |
-| `sitting` | 否 | `false` | 坐姿，只用於支援的生物 |
+| `pose` | 否 | `stand` | `stand` 或 `sit`；`sit` 只用於支援的生物。之後可寫成清單（第 2.2 節） |
 | `scale` | 否 | `1.0` | 0.25–3.0 |
 | `name-visible` | 否 | `always` | `always`、`look`、`never` |
 | `look-at-player` | 否 | `true` | 有人靠近時轉頭 |
@@ -150,12 +173,12 @@ baker/
 | `args` | 否 | 字串對字串；鍵不可用 `npc.` 開頭 |
 | `buttons` | 三擇一 | 子選單，格式相同，最多三層 |
 | `require` | 否 | 條件清單，每項 `{id, args}`，全部成立才顯示 |
-| `reply` | 否 | 動作成功後說的話 |
+| `reply` | 否 | 動作完成且成功後說的話 |
 | `text` | 三擇一 | 導覽文字，清單的每一項是一頁 |
 | `permission` | 否 | 沒有此權限時隱藏 |
 | `when` | 否 | 時間規則（第 2.1 節），不符合時隱藏 |
 
-角色層級的未知欄位記警告後忽略。按鈕內的未知欄位、或 `require` 指到沒註冊的條件，該按鈕隱藏：寧可不顯示，也不能在少了限制的情況下顯示。動作是否存在不在載入時判斷，因為提供動作的插件可能較晚啟用；開選單時才判斷。沒有可用按鈕時，招呼語以聊天訊息顯示，不開視窗。
+角色層級的未知欄位記警告後忽略。按鈕內的未知欄位、或 `require` 指到沒註冊的條件、給了條件不認得的參數，該按鈕隱藏：寧可不顯示，也不能在少了限制的情況下顯示。動作是否存在不在載入時判斷，因為提供動作的插件可能較晚啟用；開選單時才判斷。沒有可用按鈕時，招呼語以聊天訊息顯示，不開視窗。
 
 ### 錯誤處理
 
@@ -199,7 +222,7 @@ format: 1
 name: 站長貓
 entity: cat
 variant: 3
-sitting: true
+pose: sit
 greeting: 喵。
 ```
 
@@ -239,7 +262,7 @@ greeting: 喵。
 | `variant` | `DATA_VARIANT` | 核心用於馬、羊駝、鸚鵡、哞菇；貓、狐狸、兔子、村民需遊戲內確認 |
 | `color` | `DATA_COLOR` | 核心用於羊；狼的項圈需遊戲內確認 |
 | `baby` | `DATA_FLAG_BABY` 加縮小比例 | 核心未實作幼體，需遊戲內確認 |
-| `sitting` | `DATA_FLAG_SITTING`，貓、狼、鸚鵡加 `DATA_FLAG_TAMED` | 需遊戲內確認 |
+| `pose: sit` | `DATA_FLAG_SITTING`，貓、狼、鸚鵡加 `DATA_FLAG_TAMED` | 需遊戲內確認 |
 
 牛、豬、雞的氣候變種不是用上述資料表示，第一版不支援。
 
@@ -283,7 +306,7 @@ greeting: 喵。
 3. 同一玩家對 NPC 的點擊間隔至少 500 毫秒。
 4. 開選單時逐一檢查按鈕：權限、動作已註冊、必要參數齊全、`available` 為真。不符合就不顯示。
 5. 玩家回覆時重新檢查：在線、同世界、距離 8 格內、NPC 仍存在、按鈕仍可用，才執行。
-6. 執行動作時捕捉例外與 `LinkageError`，對玩家顯示「目前無法使用」，後台同一原因只記一次。
+6. 執行動作時捕捉例外與 `LinkageError`，對玩家顯示「目前無法使用」，後台同一原因只記一次。動作可能稍後才有結果，屆時玩家仍在線才說 `reply`。
 
 選單以表單編號對應玩家的工作階段，離線、回覆或逾時 5 分鐘清除。
 
@@ -306,13 +329,13 @@ public static final int API_VERSION = 1;
 public static void registerAction(Plugin owner, String id, String name, String description,
         String[] required, String[] optional,
         BiPredicate<Player, Map<String, String>> available,
-        BiPredicate<Player, Map<String, String>> run);   // 回傳是否成功
+        BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run);
 
 public static void unregisterAction(Plugin owner, String id);
 
 /** 註冊條件，規則與動作相同；test 必須快速、不可讀寫檔案。 */
 public static void registerCondition(Plugin owner, String id, String description,
-        String[] required, BiPredicate<Player, Map<String, String>> test);
+        String[] required, String[] optional, BiPredicate<Player, Map<String, String>> test);
 
 /** 選用：檢查參數，回傳 null 表示正確，否則回傳原因。供 /npc pack check 使用。 */
 public static void registerActionCheck(Plugin owner, String id, Function<Map<String, String>, String> check);
@@ -321,6 +344,16 @@ public static void registerActionCheck(Plugin owner, String id, Function<Map<Str
 public static List<String> actions();
 ```
 
+- `run` 在主執行緒執行，回傳的結果可在任何執行緒完成，tokaNPC 會回到主執行緒處理：
+
+  | 結果 | 意思 | tokaNPC |
+  | --- | --- | --- |
+  | `true` | 事情辦成 | 說 `reply`，觸發 `success` |
+  | `false` | 沒辦成，提供者已告訴玩家原因 | 觸發 `refused` |
+  | `null` | 玩家自行放棄，例如關閉確認視窗 | 不處理 |
+  | 例外 | 故障 | 顯示「目前無法使用」，後台記一行 |
+
+  扣款與發獎要等實際結果，不可在開啟確認視窗時就完成。立即有結果的動作回傳 `CompletableFuture.completedFuture(true)`；只負責開視窗的動作，開啟即算辦成。一直沒有結果也沒有影響。重複按下由提供者防止。
 - 只能在主執行緒呼叫，插件未啟用時丟出 `IllegalStateException`，與 tokaSigns 相同。
 - 傳給回呼的 `Map` 不可修改，另含 `npc.id`、`npc.pack`、`npc.world`、`npc.x`、`npc.y`、`npc.z`。
 - 提供者停用時，由 `PluginDisableEvent` 自動移除其動作。
@@ -328,9 +361,12 @@ public static List<String> actions();
 
 ```java
 Class<?> api = Class.forName("dev.toka.npc.Main", true, npc.getClass().getClassLoader());
-BiPredicate<Player, Map<String, String>> run = (player, args) -> openWindow(player);
+BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run = (player, args) -> {
+    openWindow(player);
+    return CompletableFuture.completedFuture(true);
+};
 api.getMethod("registerAction", Plugin.class, String.class, String.class, String.class,
-        String[].class, String[].class, BiPredicate.class, BiPredicate.class)
+        String[].class, String[].class, BiPredicate.class, BiFunction.class)
    .invoke(null, plugin, "shop.open", "開啟商店", "開啟商店視窗", new String[0], new String[0], null, run);
 ```
 
@@ -342,6 +378,8 @@ api.getMethod("registerAction", Plugin.class, String.class, String.class, String
 | 新業務、新前提 | 該插件註冊動作或條件 | 否 |
 | 任務、統計等想知道誰點了誰 | 監聽公開事件 `NpcClickEvent`（可取消，含角色包與擺放編號） | 否 |
 | 新生物外型 | `Species` 加一列 | 一列 |
+| 新姿勢、新動畫 | `look` 的登記加一列 | 一列 |
+| 讓插件主動要角色說話或播放動畫 | 公開方法加一個，以 `npc.id` 指定角色 | 是，只新增 |
 | 新行為（跟隨、乘坐等） | 擺放資料 `behavior.type` 加一種 | 是 |
 
 相容規則：API 只新增方法；角色包 `format` 只在舊欄位意義改變時加一；舊版 tokaNPC 遇到較新的 `format` 整包不載入。
@@ -350,8 +388,8 @@ api.getMethod("registerAction", Plugin.class, String.class, String.class, String
 
 | 插件 | 動作 | 參數 | 接到的現有程式 |
 | --- | --- | --- | --- |
-| tokaRewards | `rewards.claim` | `activity` | `Campaigns.claim(player, id)`，目前為 private |
-| | `rewards.activity` | `activity` | `Campaigns.activity(player, id, false)`，目前為 private |
+| tokaRewards | `rewards.claim` | `activity` | `Campaigns.claim(player, id)`，領取成立後才回報成功 |
+| | `rewards.activity` | `activity` | `Campaigns.activity(player, id, false)` |
 | | `rewards.menu` | | `Campaigns.home(player)` |
 | tokaShop | `shop.open` | | `Main.openWindow(player)`，需檢查 `tokashop.use` |
 | | `shop.stall` | `stall` | `/shop visit` 的現有流程 |
@@ -533,7 +571,7 @@ npcs:
 - 檔案：`Species`、`CreatureNpc`、`LookResolver`、測試
 - 排在第一階段的理由：直接繼承 `Entity`，不需處理皮膚與原版行為，難度低於 A5
 - 完成：測試允許清單每一項都能反查到編號且寬高大於零、不允許的名稱退回 `player`
-- 遊戲內：確認貓、狐狸、狼、羊、村民、馬的 `variant`、`color`、`baby`、`sitting`；拿小麥、骨頭、剪刀、染料、拴繩、鞍、命名牌、桶子點擊，物品不減少且不觸發原版行為；走遠再回來仍正常
+- 遊戲內：確認貓、狐狸、狼、羊、村民、馬的 `variant`、`color`、`baby`、`pose: sit`；拿小麥、骨頭、剪刀、染料、拴繩、鞍、命名牌、桶子點擊，物品不減少且不觸發原版行為；走遠再回來仍正常
 - 完成後把有效的變種編號補進角色包說明，無效的選項從 `Species` 移除
 - 相依：A5
 
@@ -543,7 +581,7 @@ npcs:
 - 相依：A2
 
 **A8. 生成與補回 [Opus]**
-- 檔案：`Spawner`
+- 檔案：`Spawner`、`Gaze`
 - 內容：第 9 節的生命週期、轉頭、出現期間
 - 完成：把「哪些該出現」寫成純函式並測試
 - 遊戲內：遠離再返回、重啟、`/reload`、世界卸載再載入後，每個編號恰好一個
@@ -606,15 +644,17 @@ npcs:
 - 完成：依文件從零做出一個動物角色包並放置成功；不寫版本沿革
 - 相依：A13、A15
 
-### 第二階段之前：姿勢與動作
+### 第二階段之前：姿勢與反應
 
-**P1. 長期姿勢**
-- 內容：第 2.9 節 `poses`、蹲與睡與坐、時間規則切換
+**P1. 姿勢**
+- 檔案：`look` 的姿勢登記、`Appearance`、`LookResolver`、`NpcPack`、`EntityRules`、測試
+- 內容：第 2.2 節 `pose` 清單、蹲與睡與坐、時間規則切換；換姿勢只更新實體資料，不重建角色
 - 完成：解析與挑選有測試；遊戲內確認各姿勢與換回站立
 - 相依：A8
 
-**P2. 觸發動作**
-- 內容：`reactions` 四種觸發、冷卻、揮手與表情
+**P2. 反應**
+- 檔案：`look` 的動畫登記、`NpcPack`、新 `Reactor`、`MenuController`、`Main`、測試
+- 內容：`reactions` 四種觸發、`play`、`say`、冷卻、`when` 與 `require`
 - 完成：觸發與冷卻有測試；遊戲內確認只在該觸發時播放
 - 相依：P1、A11
 
@@ -627,14 +667,14 @@ npcs:
 - 相依：A7
 
 **B2. 走動執行 [Opus]**
-- 檔案：`Walker`、`Spawner`
-- 內容：沒有可見玩家時暫停；前方區塊未載入時停住；有人靠近或開著選單時停下並看向他；補回時從最近的已載入路點開始
+- 檔案：`Walker`、`Spawner`、`Gaze`
+- 內容：與姿勢、反應的先後依第 2.2 節；走動中 `Gaze` 不轉回擺放面向；沒有可見玩家時暫停；前方區塊未載入時停住；有人靠近或開著選單時停下並看向他；補回時從最近的已載入路點開始
 - 限制：只在路點間直線移動，不避開方塊；樓梯與坡道需在每次高低變化處設路點
 - 遊戲內：玩家與動物造型的走路動作自然；跨區塊不消失、不重複；20 個同時走動時 TPS 無明顯變化
 - 相依：A8、B1
 
 **B3. 路點指令**
-- 檔案：`Main`、`Completion`、`AdminWindow`、語系檔
+- 檔案：`NpcCommand`、`Completion`、`AdminWindow`、語系檔
 - 內容：`/npc path` 全部子指令；`show` 以粒子顯示，只有自己看得到；相鄰路點上限 32 格
 - 相依：B2
 
@@ -648,7 +688,7 @@ npcs:
 
 **C2. 車票資料與購買 [Opus]**
 - 檔案：tokaTrain 的新 `Tickets`、`NpcLink`、`config.yml`、語系檔、測試
-- 內容：`train.ticket` 顯示價格並確認後購買；車票以玩家 UUID 記張數與到期時間，不做成物品，避免複製與遺失；以 tokaEconomy 的 `withdrawOnce` 扣款，存檔失敗時用 `refundWithdrawalOnce` 退款
+- 內容：`train.ticket` 顯示價格並確認後購買，扣款與存檔都完成才回報成功，取消回報 `null`；車票以玩家 UUID 記張數與到期時間，不做成物品，避免複製與遺失；以 tokaEconomy 的 `withdrawOnce` 扣款，存檔失敗時用 `refundWithdrawalOnce` 退款
 - 完成：測試涵蓋餘額不足、重複點擊、扣款後存檔失敗、重啟後仍在、到期
 - 相依：C1
 
@@ -664,6 +704,7 @@ npcs:
 - 檔案：tokaNPC 的 `Main`、`Spawner`、測試
 - 內容：供其他插件依角色包建立不存檔、不列入擺放的角色，回傳 `Entity`：
   `createActor(Plugin owner, String pack, Position at, float yaw)`、`removeActor(Plugin owner, Entity actor)`
+- 規則：與擺放分開記錄；編號為 `<插件>:<序號>`，點擊、選單與 `npc.id` 照常可用；區塊卸載後不補回，由擁有者檢查 `closed` 再建立；重讀角色包時不重建，因為擁有者持有原本的 `Entity`
 - 完成：擁有者停用時自動移除；允許乘坐擁有者的座椅；不會被每 5 秒核對補回
 - 相依：A8
 
@@ -678,7 +719,7 @@ npcs:
 ### 第五階段：自訂模型
 
 **E1. 模型與資源包 [Opus]**
-- 檔案：`NpcPack`、`PackRegistry`、`LookResolver`、新 `ModelNpc`、`docs/PACKS.md`、測試（資源包登記比照 tokaTrain 的 `TrainPacks.register` 與 `CarModel.register`）
+- 檔案：`NpcPack`、`PackRegistry`、`LookResolver`、`Look`、`NpcEntity.create`、新 `ModelNpc`、`Main`（安裝與讀取角色包提前到 `onLoad`）、`docs/PACKS.md`、測試（資源包登記比照 tokaTrain 的 `TrainPacks.register` 與 `CarModel.register`）
 - 內容：`onLoad` 登記實體與資源包；第 4.4 節的退回順序
 - 完成：測試涵蓋未登記、缺資源包、資源包 `uuid` 重複；每種都退回可見外型並恰好一行警告；`/reload` 後新增的模型先退回並提示需重啟
 - 相依：A6、A8

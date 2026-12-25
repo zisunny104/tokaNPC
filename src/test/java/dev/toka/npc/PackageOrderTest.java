@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 
 /** A package uses only those before it in this list, so there are no cycles; Main puts them together. */
 public class PackageOrderTest {
-    private static final List<String> ORDER = List.of("util", "look", "pack", "entity", "place", "menu", "command");
+    private static final List<String> ORDER = List.of("util", "look", "pack", "action", "entity", "place", "menu", "command");
     private static final Path ROOT = Path.of("src/main/java/dev/toka/npc");
 
     @Test public void packagesDependInOneDirection() throws Exception {

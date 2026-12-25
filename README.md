@@ -49,7 +49,7 @@ version: 1.0.0
 format: 1
 name: 站長貓
 entity: cat
-sitting: true
+pose: sit
 greeting: 喵。
 buttons:
   - label: 車站介紹
@@ -63,7 +63,8 @@ buttons:
 | `skin` | 內建造型 | 包內 PNG，64×64 或 128×128 |
 | `arms` | `wide` | `wide`、`slim` |
 | `hand`、`armor` | 無 | 物品識別碼；`armor` 可填 `head`、`chest`、`legs`、`feet` |
-| `baby`、`variant`、`color`、`sitting` | 無 | 只用於支援的生物 |
+| `baby`、`variant`、`color` | 無 | 只用於支援的生物 |
+| `pose` | `stand` | `stand`、`sit`；`sit` 只用於支援的生物 |
 | `scale` | `1.0` | 0.25–3.0 |
 | `name-visible` | `always` | `always`、`look`、`never` |
 | `look-at-player` | `true` | 有人靠近時轉頭 |
@@ -88,9 +89,9 @@ buttons:
 | `require` | 條件清單 `[{id: ..., args: {...}}]`，全部成立才顯示 |
 | `permission` | 需要的權限 |
 | `when` | 時間規則 |
-| `reply` | 動作成功後說的話 |
+| `reply` | 動作完成且成功後說的話 |
 
-不符合條件、動作未註冊或含有看不懂的欄位時，按鈕不顯示。沒有可用按鈕時，角色只說招呼語。
+不符合條件、動作或條件未註冊、條件的參數不正確，或含有看不懂的欄位時，按鈕不顯示。沒有可用按鈕時，角色只說招呼語。
 
 ### 時間規則
 
@@ -146,13 +147,17 @@ when:
 
 | 方法 | 用途 |
 | --- | --- |
-| `registerAction(Plugin, id, name, description, String[] required, String[] optional, BiPredicate available, BiPredicate run)` | 註冊或更新動作 |
+| `registerAction(Plugin, id, name, description, String[] required, String[] optional, BiPredicate available, BiFunction run)` | 註冊或更新動作 |
 | `unregisterAction(Plugin, id)` | 移除動作 |
-| `registerCondition(Plugin, id, description, String[] required, BiPredicate test)` | 註冊 `require` 用的條件 |
+| `registerCondition(Plugin, id, description, String[] required, String[] optional, BiPredicate test)` | 註冊 `require` 用的條件 |
 | `registerActionCheck(Plugin, id, Function check)` | 檢查參數，供 `/npc pack check` 使用 |
 | `actions()` | 已註冊的動作 ID |
 
-回呼收到玩家與不可修改的參數表，另含 `npc.id`、`npc.pack`、`npc.world`、`npc.x`、`npc.y`、`npc.z`。`available` 與 `test` 需快速且不讀寫檔案。權限、餘額與冷卻由提供動作的插件檢查。插件停用時自動移除其動作；tokaNPC 可能較晚啟用，請監聽 `PluginEnableEvent` 補註冊。
+回呼收到玩家與不可修改的參數表，另含 `npc.id`、`npc.pack`、`npc.world`、`npc.x`、`npc.y`、`npc.z`。`available` 與 `test` 需快速且不讀寫檔案。
+
+`run` 回傳 `CompletionStage<Boolean>`，在事情有結果時完成，可在任何執行緒：`true` 辦成，角色說 `reply`；`false` 沒辦成，且已告訴玩家原因；`null` 玩家自行放棄，例如關閉確認視窗。立即有結果時回傳 `CompletableFuture.completedFuture(true)`。扣款與發獎需等實際結果。
+
+權限、餘額與冷卻由提供動作的插件檢查。插件停用時自動移除其動作；tokaNPC 可能較晚啟用，請監聽 `PluginEnableEvent` 補註冊。
 
 `dev.toka.npc.NpcClickEvent` 在玩家點擊角色時發出，可取消。
 

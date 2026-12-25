@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 
-/** ClickListener on roles, and the events that would hurt or carry one away. */
+/** Clicks on roles, and the events that would hurt or carry one away. */
 public final class ClickListener implements Listener {
     static final long GAP = 500;
     private final MenuController menus;

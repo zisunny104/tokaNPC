@@ -26,7 +26,7 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
     public static final String CALL_ID = "[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]{1,31}";
     static final int FORMAT = 1, MAX_BUTTONS = 16, MAX_DEPTH = 3;
     private static final Set<String> FIELDS = Set.of("id", "uuid", "version", "format", "name", "entity", "skin", "arms", "hand",
-            "armor", "baby", "variant", "color", "sitting", "scale", "name-visible", "look-at-player", "greeting", "use-text", "buttons");
+            "armor", "baby", "variant", "color", "pose", "scale", "name-visible", "look-at-player", "greeting", "use-text", "buttons");
     private static final Set<String> BUTTON_FIELDS = Set.of("label", "icon", "action", "args", "buttons", "require", "reply", "text", "permission", "when");
 
     public enum NameMode { ALWAYS, LOOK, NEVER }
@@ -96,7 +96,7 @@ public record NpcPack(Identity identity, String name, Appearance appearance, Nam
         else if (data.get("armor") != null) notes.add(new Note("warn.option", "armor", data.get("armor")));
         var appearance = new Appearance(read.text("entity", "player").toLowerCase(Locale.ROOT).replace("minecraft:", ""), read.text("skin", ""),
                 read.choice("arms", "wide", "slim").equals("slim"), read.text("hand", ""), Collections.unmodifiableMap(armor),
-                read.bool("baby", false), read.whole("variant"), read.whole("color"), read.bool("sitting", false), read.scale());
+                read.bool("baby", false), read.whole("variant"), read.whole("color"), read.choice("pose", "stand", "sit").equals("sit"), read.scale());
         var mode = NameMode.valueOf(read.choice("name-visible", "always", "look", "never").toUpperCase(Locale.ROOT));
         return new NpcPack(identity, name, appearance, mode, read.bool("look-at-player", true), lines(data.get("greeting"), "greeting"),
                 read.text("use-text", ""), buttons(data.get("buttons"), "", 1, zone), List.copyOf(notes));

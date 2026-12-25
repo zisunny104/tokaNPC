@@ -7,6 +7,7 @@ import cn.nukkit.form.element.ElementButton;
 import cn.nukkit.form.element.ElementButtonImageData;
 import cn.nukkit.form.response.FormResponseSimple;
 import cn.nukkit.form.window.FormWindowSimple;
+import dev.toka.npc.action.ActionRegistry;
 import dev.toka.npc.entity.NpcEntity;
 import dev.toka.npc.pack.NpcPack;
 import dev.toka.npc.place.Spawner;
@@ -35,8 +36,12 @@ public final class MenuController {
      */
     record Choice(String label, String icon, List<NpcPack.Button> path, Consumer<NpcEntity> run) {}
 
-    /** One open window of a player. */
-    record Session(int form, String placement, long expires, List<Choice> choices) {
+    /**
+     * One open window of a player.
+     *
+     * @param npc the ID of the role
+     */
+    record Session(int form, String npc, long expires, List<Choice> choices) {
         /** @return the choice, or null when the answer is not for this window or not one of its buttons */
         Choice answer(int form, int button) {
             return form == this.form && button >= 0 && button < choices.size() ? choices.get(button) : null;
@@ -74,7 +79,7 @@ public final class MenuController {
     static Map<String, String> about(NpcEntity npc) {
         Entity entity = npc.entity();
         var out = new LinkedHashMap<String, String>();
-        out.put("npc.id", npc.role().placement());
+        out.put("npc.id", npc.role().id());
         out.put("npc.pack", npc.role().pack().id());
         out.put("npc.world", entity.getLevel().getFolderName());
         out.put("npc.x", String.valueOf(entity.x));
@@ -105,10 +110,19 @@ public final class MenuController {
         var button = path.getLast();
         if (!button.buttons().isEmpty()) show(player, npc, path);
         else if (!button.text().isEmpty()) read(player, npc, path, 0);
-        else switch (actions.run(button, player, about(npc))) {
-            case DONE -> say(player, npc.role().name(), button.reply());
+        else {
+            String name = npc.role().name();
+            actions.run(button, player, about(npc), outcome -> ended(player, name, button, outcome));
+        }
+    }
+
+    /** May come long after the press: the player can be gone, and so can the role. */
+    private void ended(Player player, String name, NpcPack.Button button, ActionRegistry.Outcome outcome) {
+        if (!player.isOnline()) return;
+        switch (outcome) {
+            case DONE -> say(player, name, button.reply());
             case FAILED -> player.sendMessage(texts.text("menu.unavailable"));
-            case REFUSED -> { } // the action has told the player why
+            case REFUSED, DROPPED -> { } // the player knows why
         }
     }
 
@@ -130,7 +144,7 @@ public final class MenuController {
             window.addButton(choice.icon().isEmpty() ? new ElementButton(choice.label())
                     : new ElementButton(choice.label(), new ElementButtonImageData("path", choice.icon())));
         int form = player.showFormWindow(window);
-        if (form >= 0) sessions.put(player.getUniqueId(), new Session(form, npc.role().placement(), System.currentTimeMillis() + LIFETIME, List.copyOf(choices)));
+        if (form >= 0) sessions.put(player.getUniqueId(), new Session(form, npc.role().id(), System.currentTimeMillis() + LIFETIME, List.copyOf(choices)));
     }
 
     private void say(Player player, String name, List<String> lines) {
@@ -150,7 +164,7 @@ public final class MenuController {
         if (event.wasClosed() || !(event.getResponse() instanceof FormResponseSimple response)) return;
         Choice choice = session.answer(event.getFormID(), response.getClickedButtonId());
         if (choice == null) return;
-        NpcEntity npc = spawner.live(session.placement());
+        NpcEntity npc = spawner.live(session.npc());
         if (session.expired(System.currentTimeMillis()) || npc == null) player.sendMessage(texts.text("menu.expired"));
         else if (!near(player, npc.entity(), settings.get().menuDistance())) player.sendMessage(texts.text("menu.far"));
         else if (!allowed(player, npc, choice.path())) player.sendMessage(texts.text("menu.unavailable"));

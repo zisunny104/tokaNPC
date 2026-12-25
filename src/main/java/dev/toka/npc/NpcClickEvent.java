@@ -21,7 +21,7 @@ public final class NpcClickEvent extends PlayerEvent implements Cancellable {
 
     public static HandlerList getHandlers() { return HANDLERS; }
 
-    /** The ID of the placement, such as baker-1. */
+    /** The ID of the role in the world, such as baker-1; for a placed role that of its placement. */
     public String getId() { return id; }
 
     /** The ID of the role pack, such as baker. */

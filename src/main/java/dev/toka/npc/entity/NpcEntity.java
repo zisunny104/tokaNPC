@@ -13,8 +13,12 @@ import dev.toka.npc.pack.NpcPack;
  * The core calls overridden methods while it still constructs the entity, so nothing here may need the role by then.
  */
 public interface NpcEntity extends EntityInteractable {
-    /** The role an entity plays. */
-    record Role(String placement, NpcPack pack, Look look, String name, String useText) {}
+    /**
+     * The role an entity plays.
+     *
+     * @param id what the menus, the events and the callbacks (npc.id) know it by: the ID of its placement
+     */
+    record Role(String id, NpcPack pack, Look look, String name, String useText) {}
 
     Role role();
 

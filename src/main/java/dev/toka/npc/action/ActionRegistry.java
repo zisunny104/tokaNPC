@@ -1,4 +1,4 @@
-package dev.toka.npc.menu;
+package dev.toka.npc.action;
 
 import cn.nukkit.Player;
 import cn.nukkit.plugin.Plugin;
@@ -15,27 +15,40 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executor;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** What other plugins offer: actions a button can run and conditions it can require. Their failures end here. */
 public final class ActionRegistry {
-    enum Outcome { DONE, REFUSED, FAILED }
+    /** How an action ended: it worked; it did not and the player knows why; the player dropped it; or it broke. */
+    public enum Outcome { DONE, REFUSED, DROPPED, FAILED }
 
     public record Action(Plugin owner, String id, String name, String description, List<String> required, List<String> optional,
-                         BiPredicate<Player, Map<String, String>> available, BiPredicate<Player, Map<String, String>> run) {}
+                         BiPredicate<Player, Map<String, String>> available, BiFunction<Player, Map<String, String>, CompletionStage<Boolean>> run) {}
 
-    public record Condition(Plugin owner, String id, String description, List<String> required, BiPredicate<Player, Map<String, String>> test) {}
+    public record Condition(Plugin owner, String id, String description, List<String> required, List<String> optional,
+                            BiPredicate<Player, Map<String, String>> test) {}
 
     private final Map<String, Action> actions = new TreeMap<>();
     private final Map<String, Condition> conditions = new TreeMap<>();
     private final Map<String, Function<Map<String, String>, String>> checks = new HashMap<>();
     private final WarnOnce warned = new WarnOnce();
     private final Consumer<Note> warn;
+    private final Executor serverThread;
 
-    /** @param warn receives each cause of a failing callback once */
-    public ActionRegistry(Consumer<Note> warn) { this.warn = warn; }
+    /**
+     * @param warn         receives each cause of a failing callback once
+     * @param serverThread runs a task on the server thread, at once when already there
+     */
+    public ActionRegistry(Consumer<Note> warn, Executor serverThread) {
+        this.warn = warn;
+        this.serverThread = serverThread;
+    }
 
     public void register(Action action) {
         claim(action.owner(), action.id(), actions.containsKey(action.id()) ? actions.get(action.id()).owner() : null);
@@ -86,12 +99,14 @@ public final class ActionRegistry {
      *
      * @param about the npc.* values handed to the callbacks
      */
-    boolean usable(NpcPack.Button button, Player player, Map<String, String> about, Instant now) {
+    public boolean usable(NpcPack.Button button, Player player, Map<String, String> about, Instant now) {
         if (button.hidden() != null || !button.when().matches(now)) return false;
         if (!button.permission().isEmpty() && !player.hasPermission(button.permission())) return false;
         for (var require : button.require()) {
             Condition condition = conditions.get(require.id());
+            // An argument the condition does not know may be a limit that would silently not count.
             if (condition == null || !require.args().keySet().containsAll(condition.required())
+                    || require.args().keySet().stream().anyMatch(name -> !knows(condition.required(), condition.optional(), name))
                     || !test(condition.id(), condition.test(), player, merged(require.args(), about))) return false;
         }
         if (!button.buttons().isEmpty()) return button.buttons().stream().anyMatch(child -> usable(child, player, about, now));
@@ -110,15 +125,34 @@ public final class ActionRegistry {
         }
     }
 
-    Outcome run(NpcPack.Button button, Player player, Map<String, String> about) {
+    /**
+     * Runs the action of a button.
+     *
+     * @param done gets the outcome on the server thread, now or much later; never, when the action does not end
+     */
+    public void run(NpcPack.Button button, Player player, Map<String, String> about, Consumer<Outcome> done) {
         Action action = actions.get(button.action());
-        if (action == null) return Outcome.FAILED;
+        if (action == null) {
+            done.accept(Outcome.FAILED);
+            return;
+        }
+        CompletionStage<?> ending;
         try {
-            return action.run().test(player, merged(button.args(), about)) ? Outcome.DONE : Outcome.REFUSED;
+            ending = Objects.requireNonNull(action.run().apply(player, merged(button.args(), about)), "result");
         } catch (Exception | LinkageError failure) {
             failed(action.id(), failure);
-            return Outcome.FAILED;
+            done.accept(Outcome.FAILED);
+            return;
         }
+        ending.whenComplete((value, failure) -> serverThread.execute(() -> done.accept(outcome(action.id(), value, failure))));
+    }
+
+    private Outcome outcome(String id, Object value, Throwable failure) {
+        if (failure == null && value == null) return Outcome.DROPPED;
+        if (failure == null && value instanceof Boolean worked) return worked ? Outcome.DONE : Outcome.REFUSED;
+        if (failure == null) failed(id, new ClassCastException(value.getClass().getName()));
+        else failed(id, failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure);
+        return Outcome.FAILED;
     }
 
     private void failed(String id, Throwable failure) {
@@ -148,7 +182,7 @@ public final class ActionRegistry {
             for (var require : button.require()) {
                 Condition condition = conditions.get(require.id());
                 if (condition == null) notes.add(new Note("check.condition", require.id()));
-                else missing(condition.required(), require.args(), require.id(), notes);
+                else arguments(condition.required(), condition.optional(), require.args(), require.id(), notes);
             }
             if (!button.action().isEmpty()) action(button, notes);
             if (!notes.isEmpty()) out.put(path + (i + 1), notes);
@@ -163,9 +197,7 @@ public final class ActionRegistry {
             return;
         }
         int before = notes.size();
-        missing(action.required(), button.args(), action.id(), notes);
-        for (String name : button.args().keySet())
-            if (!action.required().contains(name) && !action.optional().contains(name)) notes.add(new Note("check.unknown", action.id(), name));
+        arguments(action.required(), action.optional(), button.args(), action.id(), notes);
         var check = checks.get(action.id());
         if (check == null || notes.size() > before) return;
         try {
@@ -176,7 +208,10 @@ public final class ActionRegistry {
         }
     }
 
-    private static void missing(List<String> required, Map<String, String> args, String id, List<Note> notes) {
+    private static void arguments(List<String> required, List<String> optional, Map<String, String> args, String id, List<Note> notes) {
         for (String name : required) if (!args.containsKey(name)) notes.add(new Note("check.missing", id, name));
+        for (String name : args.keySet()) if (!knows(required, optional, name)) notes.add(new Note("check.unknown", id, name));
     }
+
+    private static boolean knows(List<String> required, List<String> optional, String name) { return required.contains(name) || optional.contains(name); }
 }

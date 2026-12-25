@@ -65,6 +65,12 @@ public class PackInstallerTest {
         }
     }
 
+    /** Such as a file saved as Big5: it must not keep every other pack from being installed. */
+    @Test public void anUnreadablePackBesideDoesNotBlockTheOthers() throws IOException {
+        Files.write(Files.createDirectories(npcs.resolve("broken")).resolve("npc.yml"), new byte[]{'n', ':', ' ', (byte) 0xB3, (byte) 0xC2});
+        assertTrue(install("demo", uuid, "1.0.0"));
+    }
+
     @Test public void newPacksAndUpdatesAreInstalledWithABackup() throws IOException {
         assertTrue(install("demo", uuid, "1.9.0"));
         assertTrue(Files.isRegularFile(npcs.resolve("demo/.installed")));

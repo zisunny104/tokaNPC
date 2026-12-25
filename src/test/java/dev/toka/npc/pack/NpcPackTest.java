@@ -49,7 +49,7 @@ public class NpcPackTest {
                 baby: false
                 variant: 2
                 color: 3
-                sitting: true
+                pose: sit
                 scale: 1.5
                 name-visible: look
                 look-at-player: false
@@ -70,6 +70,7 @@ public class NpcPackTest {
                 """);
         assertTrue(pack.notes().toString(), pack.notes().isEmpty());
         assertTrue(pack.appearance().slim());
+        assertTrue(pack.appearance().sitting());
         assertEquals(Map.of("head", "minecraft:leather_helmet"), pack.appearance().armor());
         assertEquals(List.of("Hi", "Hello"), pack.greeting());
         var claim = pack.buttons().getFirst();
@@ -120,8 +121,8 @@ public class NpcPackTest {
     }
 
     @Test public void wrongAppearanceOptionsOnlyLeaveANote() {
-        var pack = parse(HEAD + "arms: thin\nbaby: 3\nvariant: -1\ncolor: red\nscale: 9\nname-visible: no\narmor: {tail: x}\nglow: true\n");
-        assertEquals(pack.notes().toString(), 8, pack.notes().size());
+        var pack = parse(HEAD + "arms: thin\nbaby: 3\nvariant: -1\ncolor: red\nscale: 9\npose: [sneak]\nname-visible: no\narmor: {tail: x}\nglow: true\n");
+        assertEquals(pack.notes().toString(), 9, pack.notes().size());
         assertFalse(pack.appearance().slim() || pack.appearance().baby());
         assertEquals(1, pack.appearance().scale(), 0);
         assertEquals("warn.unknownField", pack.notes().getFirst().key());
