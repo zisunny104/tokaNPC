@@ -5,7 +5,7 @@ timezone: Asia/Taipei
 # 擺放數量上限。
 max-npcs: 100
 # 角色名牌的框與名字顏色（相當於玩家的模式顏色）。稱號或名字自己寫色碼時，以自己寫的為準。
-name-colour: '§d'
+name-colour: '§f'
 # 角色轉頭看玩家的距離（格）。
 look-radius: 5
 # 回覆選單時，玩家與角色的最遠距離（格）。

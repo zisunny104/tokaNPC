@@ -1,11 +1,12 @@
 id: cat
 uuid: 7c1e9a52-3d84-4f0b-a6c9-5b2e8d41f7a3
-version: 1.3.0
+version: 1.3.1
 format: 1
-title: 店貓
-name: 吐司
+title: §6店貓
+name: §e吐司
 name-visible: look
 entity: cat
+variant: 2
 pose: sit
 use-text: 摸摸
 reactions:

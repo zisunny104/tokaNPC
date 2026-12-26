@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  */
 public record NameStyle(String format, String suffix, String colour) {
     /** What the two plugins write when nobody changed their settings. */
-    public static final NameStyle DEFAULT = new NameStyle("${prefix}§r${affiliation}§r${mode}[${title}${mode}${name}${mode}]", "§6-", "§d");
+    public static final NameStyle DEFAULT = new NameStyle("${prefix}§r${affiliation}§r${mode}[${title}${mode}${name}${mode}]", "§6-", "§f");
     private static final Pattern PART = Pattern.compile("\\$\\{([a-z-]+)}");
 
     public String compose(String title, String name) {

@@ -1,6 +1,6 @@
 name: tokaNPC
 main: dev.toka.npc.Main
-version: "0.6.1"
+version: "0.6.2"
 softdepend: [tokaDisplay, tokaProfiles]
 api: ["1.0.0"]
 author: zisunny104
