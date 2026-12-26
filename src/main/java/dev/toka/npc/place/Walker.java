@@ -1,7 +1,9 @@
 package dev.toka.npc.place;
 
+import cn.nukkit.block.Block;
 import cn.nukkit.entity.Entity;
 import cn.nukkit.level.Level;
+import cn.nukkit.math.AxisAlignedBB;
 import cn.nukkit.math.SimpleAxisAlignedBB;
 import cn.nukkit.math.Vector3;
 import dev.toka.npc.entity.Poses;
@@ -67,7 +69,7 @@ final class Walker {
         double half = entity.getWidth() / 2;
         if (!level.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) return false;
         var body = new SimpleAxisAlignedBB(x - half, y + 0.6, z - half, x + half, y + Math.max(0.7, entity.getHeight()), z + half);
-        return level.getCollisionCubes(entity, body, false).length == 0;
+        return !solid(level, body);
     }
 
     /** Walks a few steps in some direction with room and back; does nothing where there is none. */
@@ -88,7 +90,21 @@ final class Walker {
         if (!level.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) return false;
         var body = new SimpleAxisAlignedBB(x - half, y + 0.05, z - half, x + half, y + entity.getHeight(), z + half);
         var floor = new SimpleAxisAlignedBB(x - half, y - 0.5, z - half, x + half, y - 0.01, z + half);
-        return level.getCollisionCubes(entity, body, false).length == 0 && level.getCollisionCubes(entity, floor, false).length > 0;
+        return !solid(level, body) && solid(level, floor);
+    }
+
+    /**
+     * Whether a block is in the box. Asked block by block: the collision queries of the core answer nothing for an entity
+     * with noClip, which every role is. One block below is looked at too, for fences that reach above their own.
+     */
+    private static boolean solid(Level level, AxisAlignedBB box) {
+        for (int x = (int) Math.floor(box.getMinX()); x <= Math.floor(box.getMaxX()); x++)
+            for (int y = (int) Math.floor(box.getMinY()) - 1; y <= Math.floor(box.getMaxY()); y++)
+                for (int z = (int) Math.floor(box.getMinZ()); z <= Math.floor(box.getMaxZ()); z++) {
+                    Block block = level.getBlock(x, y, z, false);
+                    if (!block.canPassThrough() && block.collidesWithBB(box)) return true;
+                }
+        return false;
     }
 
     void step() {
