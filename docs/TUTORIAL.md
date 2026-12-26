@@ -271,7 +271,7 @@ reactions:
     cooldown: 120   # 同一位玩家隔幾秒才會再觸發
 ```
 
-- `play`、`sound`、`say` 至少寫一個。`wave`、`swing` 只適用玩家造型，`spin` 都可以。
+- `play`、`sound`、`say` 至少寫一個。`wave`、`clap`、`swing` 只適用玩家造型，`spin` 都可以。
 - 同一種觸發由上往下，只做第一條成立的；`chance` 是成立的百分比（預設 100），可做出「偶爾才爆料」；沒抽中也開始計算 `cooldown`，連續點擊不會提高機會。
 - `click` 的反應說了話時，這次點擊就不再說 `greeting`。
 - `idle` 沒有對象，只能用 `play`，`cooldown` 是大約間隔（至少 5 秒，前後浮動一半），附近有人看得到才動。

@@ -189,7 +189,16 @@ when:
 
 ## 相依與授權
 
-需要 Nukkit。tokaRewards 為選用，提供 `rewards.claim`、`rewards.activity`、`rewards.menu`。
+需要 Nukkit。以下皆為選用：
+
+| 插件 | 用途 |
+| --- | --- |
+| tokaRewards | `rewards.claim`、`rewards.activity`、`rewards.menu` |
+| tokaPortal | `portal.point`、`portal.region` |
+| tokaRegions | `regions.household` |
+| tokaShop | `shop.open`、`shop.stall` |
+| tokaTrain | `train.fare`、`train.run`、`train.ticket`；列車員與司機角色 |
+| tokaDisplay、tokaProfiles | 角色名稱沿用玩家名稱標籤的格式 |
 
 jar 內已包含 tokaI18n（GPL-3.0）與 SnakeYAML（Apache-2.0）。Java 版本見 `pom.xml`。建置：`build.ps1`。授權 GPL-3.0。
 

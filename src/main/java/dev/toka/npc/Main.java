@@ -63,7 +63,6 @@ public final class Main extends PluginBase implements Listener {
     private Reactor reactor;
     private ModelResources models;
 
-    /** Custom models can only be registered now, so new ZIP files are installed first; one installed later shows after the next full restart. */
     /** Adds what a new version brought to config.yml, keeping the owner's values. */
     private void updateConfig() {
         try (var template = getResource("config.yml")) {
@@ -76,6 +75,7 @@ public final class Main extends PluginBase implements Listener {
         }
     }
 
+    /** Custom models can only be registered now, so new ZIP files are installed first; one installed later shows after the next full restart. */
     @Override public void onLoad() {
         Path folder = getDataFolder().toPath();
         models = new ModelResources(folder.resolve("npcs"));

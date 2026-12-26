@@ -197,7 +197,6 @@ public record NpcPack(Identity identity, String title, String name, Appearance a
         for (Object key : row.keySet())
             if (!Boolean.TRUE.equals(key) && !REACTION_FIELDS.contains(String.valueOf(key))) return null;
         String play = row.get("play") == null ? "" : String.valueOf(row.get("play"));
-        // Only a player model can move its arms.
         if (!(on instanceof String event && (event.matches("near|click|idle|success|refused") || event.matches(EVENT)))) return null;
         // Any role can walk; only a player model can move its arms.
         if (!play.isEmpty() && !play.equals("spin") && (!human || !Animations.has(play))) return null;

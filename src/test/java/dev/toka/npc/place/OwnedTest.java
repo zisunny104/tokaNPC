@@ -3,7 +3,6 @@ package dev.toka.npc.place;
 import cn.nukkit.level.Level;
 import cn.nukkit.level.Location;
 import cn.nukkit.plugin.Plugin;
-import dev.toka.npc.look.Look;
 import dev.toka.npc.pack.PackRegistry;
 import org.junit.Test;
 

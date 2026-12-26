@@ -746,3 +746,5 @@ npcs:
 ### 建議順序
 
 A1 → A2 → A3、A4、A7 → A5 → A6 → A8 → A9 → A10 → A11 → A12 → A13，到此可在伺服器上領麵包（每天一次）。A1 至 A13 的程式與自動測試已完成，遊戲內確認未做。接著 A14、A15、A16、A17，再依需要進行 B、C、D、E。
+
+目前程式狀態：A16、A17（製作說明併入 `docs/TUTORIAL.md`）、P1、P2、B、D1（改為 `placeRole` 等方法，見 `docs/API.md`）、E1 已有程式；C1 至 C3、D2 在 tokaTrain。A14 只完成 tokaNPC 的 `Schedule`，tokaRewards 的 `window` 未做；A15 的編輯視窗還沒有分頁與搜尋。遊戲內確認項目見 `TESTING.md` 與 `TODO.md`。
