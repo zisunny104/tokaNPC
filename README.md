@@ -72,7 +72,7 @@ greeting: [喵。, 呼嚕呼嚕……]
 | `name-visible` | `always` | `always`、`look`、`never` |
 | `look-at-player` | `true` | 有人靠近時轉頭 |
 | `greeting` | 無 | 台詞，文字或清單，清單隨機取一則 |
-| `reactions` | 無 | 玩家走近（`near`）、點擊（`click`）、動作結束（`success`、`refused`）、閒著（`idle`）或其他插件的事件（如 `train.arrive`）時，揮手或拍手（`wave`、`swing`、`clap`）、走一小圈（`spin`）、發出音效（`sound`）或說話，見[教學](docs/TUTORIAL.md) |
+| `reactions` | 無 | 玩家走近（`near`）、點擊（`click`）、動作結束（`success`、`refused`）、閒著（`idle`）或其他插件的事件（如 `train.arrive`）時，揮手或拍手（`wave`、`swing`、`clap`）、起來走幾步（`spin`）、發出音效（`sound`）或說話，見[教學](docs/TUTORIAL.md) |
 | `use-text` | 語系檔 | 觸控裝置的互動按鈕 |
 | `click` | 無 | 點一下就執行的動作，不可與 `buttons` 同時使用 |
 | `buttons` | 無 | 要玩家選擇時的選單，每層最多 16 個，最多三層 |

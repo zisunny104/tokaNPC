@@ -9,21 +9,22 @@ import dev.toka.npc.entity.Poses;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Moves roles that are walking, and never into blocks or off their floor. */
 final class Walker {
     private static final class Walk {
         final double x, y, z, yaw;
-        final int side;
+        final Stroll stroll;
         final boolean sat;
         int tick;
 
-        Walk(Entity from, int side, boolean sat) {
+        Walk(Entity from, Stroll stroll, boolean sat) {
             x = from.x;
             y = from.y;
             z = from.z;
             yaw = from.yaw;
-            this.side = side;
+            this.stroll = stroll;
             this.sat = sat;
         }
     }
@@ -69,15 +70,15 @@ final class Walker {
         return level.getCollisionCubes(entity, body, false).length == 0;
     }
 
-    /** Walks one small circle, to whichever side has room; does nothing where neither has. */
+    /** Walks a few steps in some direction with room and back; does nothing where there is none. */
     void spin(Entity entity) {
         if (walking.containsKey(entity) || patrols.containsKey(entity) || Poses.asleep(entity)) return;
-        Spin.Free free = (x, z) -> free(entity, x, entity.y, z);
-        int side = Spin.fits(entity.x, entity.z, entity.yaw, 1, free) ? 1 : Spin.fits(entity.x, entity.z, entity.yaw, -1, free) ? -1 : 0;
-        if (side == 0) return;
+        double first = entity.yaw + ThreadLocalRandom.current().nextInt(8) * 45;
+        Stroll stroll = Stroll.choose(entity.x, entity.z, first, (x, z) -> free(entity, x, entity.y, z));
+        if (stroll == null) return;
         boolean sat = entity.getDataFlag(Entity.DATA_FLAGS, Entity.DATA_FLAG_SITTING);
         if (sat) entity.setDataFlag(Entity.DATA_FLAGS, Entity.DATA_FLAG_SITTING, false);
-        walking.put(entity, new Walk(entity, side, sat));
+        walking.put(entity, new Walk(entity, stroll, sat));
     }
 
     /** Whether the body fits there with something under it. An unloaded chunk is not looked into. */
@@ -119,11 +120,12 @@ final class Walker {
                 continue;
             }
             int tick = ++from.tick;
-            double[] to = Spin.at(from.x, from.z, from.yaw, from.side, tick);
+            double[] to = from.stroll.at(from.x, from.z, tick);
             entity.setPosition(new Vector3(to[0], from.y, to[1]));
-            entity.setRotation(to[2], 0, to[2]);
+            double facing = tick < from.stroll.ticks() ? to[2] : from.yaw;
+            entity.setRotation(facing, 0, facing);
             entity.updateMovement();
-            if (tick >= Spin.TICKS) {
+            if (tick >= from.stroll.ticks()) {
                 if (from.sat) entity.setDataFlag(Entity.DATA_FLAGS, Entity.DATA_FLAG_SITTING, true);
                 each.remove();
             }

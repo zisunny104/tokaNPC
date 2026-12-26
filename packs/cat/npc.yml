@@ -10,7 +10,7 @@ variant: 2
 pose: sit
 use-text: 摸摸
 reactions:
-  # 同一種觸發由上往下，只做第一條成立的：四次約一次爆料並起身轉一圈，其他只喵。
+  # 同一種觸發由上往下，只做第一條成立的：四次約一次爆料並起來走走，其他只喵。
   - on: click
     chance: 25
     play: spin
